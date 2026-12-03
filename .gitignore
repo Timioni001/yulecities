@@ -1,0 +1,9 @@
+node_modules
+dist
+.netlify
+.data
+*.log
+.env
+.env.*
+test-results
+playwright-report

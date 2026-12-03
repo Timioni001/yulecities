@@ -1,0 +1,24 @@
+# Sleigh Street on Netlify Server (Early Access).
+# The Vite client is static and served from the CDN. Everything under
+# /api/* and the /ws socket goes to the server in netlify/server/index.ts
+# (its path and scale settings are exported from that file as `config`).
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Netlify Server needs Node 24 or later at build time.
+  NODE_VERSION = "24"
+
+[dev]
+  command = "vite"
+  targetPort = 5173
+  framework = "#custom"
+
+# Deep links to a room are frontend routes. Keep this rule narrow so the
+# server still gets /api/* and /ws.
+[[redirects]]
+  from = "/r/*"
+  to = "/index.html"
+  status = 200
