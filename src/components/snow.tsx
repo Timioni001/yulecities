@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from '../lib/hooks.ts';
 
-/** Soft falling snow behind everything. Off for reduced motion. */
+/** Faint falling snow behind the page. Off for reduced motion. */
 export function Snow() {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
@@ -19,14 +19,14 @@ export function Snow() {
     };
     resize();
     window.addEventListener('resize', resize);
-    const count = Math.min(140, Math.floor((window.innerWidth * window.innerHeight) / 9000));
+    const count = Math.min(140, Math.floor((window.innerWidth * window.innerHeight) / 16000));
     const flakes = Array.from({ length: count }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
       r: (Math.random() * 1.8 + 0.6) * dpr,
       s: (Math.random() * 0.5 + 0.25) * dpr,
       d: Math.random() * Math.PI * 2,
-      o: Math.random() * 0.5 + 0.25,
+      o: Math.random() * 0.22 + 0.06,
     }));
     let last = performance.now();
     const frame = (t: number) => {
@@ -43,7 +43,7 @@ export function Snow() {
         }
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(230, 240, 255, ${f.o})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${f.o})`;
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);

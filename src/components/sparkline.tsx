@@ -24,7 +24,7 @@ export function Sparkline({
   const y = (v: number) => height - pad - ((v - lo) / span) * (height - pad * 2);
   const d = points.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const up = points[points.length - 1] >= (base ?? points[0]);
-  const c = color ?? (up ? 'var(--color-gain)' : 'var(--color-loss)');
+  const c = color ?? (up ? 'var(--bull)' : 'var(--bear)');
   const gid = `sg-${Math.round(points[0] * 100)}-${points.length}-${up ? 1 : 0}`;
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" className="overflow-visible">
@@ -40,7 +40,7 @@ export function Sparkline({
         </>
       )}
       {base !== undefined && (
-        <line x1={0} x2={width} y1={y(base)} y2={y(base)} stroke="rgb(255 255 255 / 0.15)" strokeDasharray="2 3" />
+        <line x1={0} x2={width} y1={y(base)} y2={y(base)} stroke="rgb(255 255 255 / 0.14)" strokeDasharray="2 3" />
       )}
       <path d={d} fill="none" stroke={c} strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
     </svg>

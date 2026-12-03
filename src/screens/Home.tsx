@@ -1,14 +1,24 @@
+import { ArrowRight, Pencil } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { AVATARS, type DailyEntry } from '../../shared/types.ts';
-import { Avatar, KrampusFace } from '../components/Avatar.tsx';
-import { Logo } from '../components/Logo.tsx';
-import { TickerTape } from '../components/TickerTape.tsx';
+import { Avatar, KrampusFace } from '../components/avatar.tsx';
+import { Wordmark } from '../components/brand.tsx';
+import { Button } from '../components/ui/button.tsx';
+import { copy } from '../lib/copy.ts';
+import { fmtPts, toneClass } from '../lib/format.ts';
 import { loadProfile, saveProfile, suggestName } from '../lib/identity.ts';
 import { joinRoom } from '../lib/net.ts';
 import { navigate } from '../lib/router.ts';
 import { unlockAudio } from '../lib/sound.ts';
 import { useGame } from '../lib/store.ts';
+import { cn } from '../lib/utils.ts';
+
+const rise = (delay: number) => ({
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.25, delay, ease: [0.2, 0.8, 0.2, 1] as const },
+});
 
 export function Home() {
   const [profile, setProfile] = useState(loadProfile);
@@ -33,7 +43,7 @@ export function Home() {
   const go = async (mode: 'playnow' | 'create' | 'join') => {
     unlockAudio();
     if (mode === 'join' && code.length !== 5) {
-      toast('Room codes are 5 letters', 'error');
+      toast(copy.home.codeError, 'error');
       return;
     }
     saveProfile(profile.name.trim() || suggestName(profile.avatar), profile.avatar);
@@ -49,49 +59,36 @@ export function Home() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <TickerTape />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-10 pt-8 sm:pt-14 lg:grid lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-14">
+      <div className="dot-grid pointer-events-none absolute inset-x-0 top-0 h-[520px] [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden="true" />
+      <header className="relative mx-auto flex h-16 w-full max-w-6xl items-center px-5">
+        <Wordmark size="sm" />
+      </header>
+
+      <main className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-10 pt-6 sm:pt-12 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-start lg:gap-16 lg:pt-16">
         <section>
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-            <Logo size="lg" />
-            <h1 className="mt-6 text-[34px] font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+          <motion.div {...rise(0)}>
+            <span className="label">A live holiday market game</span>
+            <h1 className="mt-3 font-display text-[44px] font-extrabold uppercase leading-[0.92] sm:text-[64px] lg:text-[76px]">
               Draft the rally.
               <br />
-              <span className="text-ink-dim">Gift the coal.</span>
+              <span className="text-faint">Gift the coal.</span>
             </h1>
-            <p className="mt-4 max-w-md text-base text-ink-dim">
-              A live holiday market for 2 to 8 players. Draft five festive stocks, crown a captain, send rivals mystery gifts and beat
-              The Krampus before the final bell.
-            </p>
+            <p className="mt-5 max-w-md text-[15px] leading-relaxed text-muted">{copy.brand.pitch}</p>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.08 }}
-            className="mt-7 flex flex-col gap-3"
-          >
-            <button
-              onClick={() => go('playnow')}
-              disabled={busy !== null}
-              className="candy group relative h-16 w-full rounded-2xl text-xl font-extrabold tracking-tight text-white transition active:scale-[0.98] disabled:opacity-70 sm:max-w-md"
-            >
-              {busy === 'playnow' ? 'Filling the room with elves…' : 'Play now'}
-              <span className="absolute bottom-1.5 left-0 right-0 text-[11px] font-semibold tracking-wide text-white/80">
-                You vs 2 elves and The Krampus · 7 min
-              </span>
-            </button>
+          <motion.div {...rise(0.06)} className="mt-8 flex max-w-md flex-col gap-3">
+            <Button variant="primary" size="lg" className="h-16 w-full justify-between rounded-2xl px-6 text-lg" onClick={() => go('playnow')} disabled={busy !== null}>
+              <span className="font-display font-extrabold uppercase">{busy === 'playnow' ? copy.home.playNowBusy : copy.home.playNow}</span>
+              <ArrowRight size={22} strokeWidth={2.4} />
+            </Button>
+            <p className="-mt-1 px-1 text-xs text-muted">{copy.home.playNowSub}</p>
 
-            <div className="flex w-full gap-2 sm:max-w-md">
-              <button
-                onClick={() => go('create')}
-                disabled={busy !== null}
-                className="glass h-12 flex-1 rounded-xl text-sm font-bold text-ink transition hover:border-line-strong active:scale-[0.98]"
-              >
-                {busy === 'create' ? 'Creating…' : 'Create room'}
-              </button>
+            <div className="mt-1 flex gap-2">
+              <Button className="flex-1" onClick={() => go('create')} disabled={busy !== null}>
+                {busy === 'create' ? copy.home.creating : copy.home.create}
+              </Button>
               <form
-                className="glass flex h-12 flex-1 items-center rounded-xl pl-3 pr-1"
+                className="panel flex h-11 flex-1 items-center rounded-xl pl-3 pr-1"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void go('join');
@@ -100,22 +97,18 @@ export function Home() {
                 <input
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/[^a-z]/gi, '').toUpperCase().slice(0, 5))}
-                  placeholder="CODE"
-                  aria-label="Room code"
+                  placeholder={copy.home.codePlaceholder}
+                  aria-label={copy.home.codeLabel}
                   autoCapitalize="characters"
-                  className="num w-full min-w-0 bg-transparent text-sm font-bold tracking-[0.3em] text-ink placeholder:text-ink-faint focus:outline-none"
+                  className="num w-full min-w-0 bg-transparent text-sm font-semibold uppercase tracking-[0.25em] placeholder:normal-case placeholder:tracking-normal placeholder:text-faint focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  disabled={busy !== null || code.length !== 5}
-                  className="h-10 shrink-0 rounded-lg bg-frost/15 px-3 text-sm font-bold text-frost transition disabled:opacity-40"
-                >
-                  Join
-                </button>
+                <Button type="submit" size="sm" variant="ghost" className="h-9 text-foreground" disabled={busy !== null || code.length !== 5}>
+                  {copy.home.join}
+                </Button>
               </form>
             </div>
 
-            <div className="mt-1 flex items-center gap-3 sm:max-w-md">
+            <div className="mt-3 flex items-center gap-3">
               <Avatar avatar={profile.avatar} size={36} />
               {editing ? (
                 <input
@@ -125,25 +118,27 @@ export function Home() {
                   onChange={(e) => update(e.target.value, profile.avatar)}
                   onBlur={() => setEditing(false)}
                   onKeyDown={(e) => e.key === 'Enter' && setEditing(false)}
-                  aria-label="Your name"
-                  className="h-9 flex-1 rounded-lg border border-line-strong bg-panel px-3 text-sm font-semibold text-ink focus:outline-none"
+                  aria-label={copy.home.nameLabel}
+                  className="h-9 flex-1 rounded-lg bg-surface-2 px-3 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--hairline-strong)] focus:outline-none"
                 />
               ) : (
-                <button onClick={() => setEditing(true)} className="flex-1 text-left text-sm text-ink-dim">
-                  Playing as <span className="font-bold text-ink">{profile.name}</span> <span className="text-frost">· edit</span>
+                <button onClick={() => setEditing(true)} className="flex flex-1 items-center gap-1.5 text-left text-sm text-muted">
+                  {copy.home.playingAs} <span className="font-semibold text-foreground">{profile.name}</span>
+                  <Pencil size={13} className="text-faint" />
                 </button>
               )}
             </div>
-            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:max-w-md" role="radiogroup" aria-label="Avatar">
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label={copy.home.avatarLabel}>
               {AVATARS.map((a) => (
                 <button
                   key={a}
                   role="radio"
                   aria-checked={profile.avatar === a}
                   onClick={() => update(profile.name, a)}
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-xl transition ${
-                    profile.avatar === a ? 'bg-frost/20 ring-2 ring-frost' : 'bg-panel/70 hover:bg-panel-2'
-                  }`}
+                  className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl text-xl transition duration-150 active:scale-90',
+                    profile.avatar === a ? 'bg-surface-3 shadow-[inset_0_0_0_1.5px_var(--brand)]' : 'bg-surface-1 hover:bg-surface-2',
+                  )}
                 >
                   {a}
                 </button>
@@ -152,77 +147,65 @@ export function Home() {
           </motion.div>
         </section>
 
-        <motion.aside
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.15 }}
-          className="mt-10 flex flex-col gap-4 lg:mt-0"
-        >
-          <div className="glass relative overflow-hidden rounded-2xl p-5">
-            <div className="flex items-start gap-3">
-              <div className="shrink-0 rounded-full bg-krampus/20 p-1">
+        <motion.aside {...rise(0.12)} className="mt-12 flex flex-col gap-3 lg:mt-0">
+          {/* The rival */}
+          <div className="noise overflow-hidden rounded-2xl bg-stage p-5 shadow-[inset_0_0_0_1px_var(--hairline-strong)]">
+            <div className="flex items-start gap-4">
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-surface-1">
                 <KrampusFace size={52} />
-              </div>
+              </span>
               <div>
-                <div className="label !text-loss">Your rival</div>
-                <div className="text-lg font-extrabold">The Krampus</div>
-                <p className="mt-0.5 text-sm text-ink-dim">
-                  An AI agent running on the server. It drafts, it targets the leader with gifts, and it will not shut up.
-                </p>
+                <div className="label">{copy.home.rivalLabel}</div>
+                <div className="font-display text-xl font-extrabold uppercase">{copy.home.rivalName}</div>
+                <p className="mt-1 text-sm leading-snug text-muted">{copy.home.rivalBody}</p>
               </div>
             </div>
-            <div className="mt-4 rounded-xl rounded-tl-sm bg-krampus/15 px-3 py-2 text-sm italic text-ink">
-              “Your portfolio smells like wet reindeer.”
-            </div>
+            <div className="mt-4 rounded-xl rounded-tl-sm bg-surface-1 px-3 py-2 text-sm italic">“{copy.home.rivalQuote}”</div>
           </div>
 
-          <div className="glass rounded-2xl p-5">
-            <div className="label">How it works</div>
-            <ol className="mt-3 space-y-3 text-sm">
-              {[
-                ['🎯', 'Draft', 'Snake draft five stocks from 24 fictional holiday companies. 8 seconds a pick.'],
-                ['🦌', 'Captain', 'The antler armband doubles one pick. You can move it once.'],
-                ['🎁', 'Gift', 'You get sealed gifts to give away unopened. Coal? Or a backfiring Golden Star?'],
-                ['🔔', 'Final bell', 'Five minutes of live market, holiday events and chaos. Top score wins.'],
-              ].map(([e, t, d]) => (
-                <li key={t} className="flex gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-panel-2 text-base">{e}</span>
-                  <span>
-                    <span className="font-bold text-ink">{t}.</span> <span className="text-ink-dim">{d}</span>
+          {/* How it works */}
+          <div className="panel rounded-2xl p-5">
+            <div className="label">{copy.home.howLabel}</div>
+            <ol className="mt-4 space-y-4">
+              {copy.home.steps.map(([title, body], i) => (
+                <li key={title} className="flex gap-4">
+                  <span className="num pt-0.5 text-xs font-semibold text-faint">0{i + 1}</span>
+                  <span className="text-sm leading-snug">
+                    <span className="font-semibold">{title}.</span> <span className="text-muted">{body}</span>
                   </span>
                 </li>
               ))}
             </ol>
           </div>
 
-          <div className="glass rounded-2xl p-5">
+          {/* Today's best */}
+          <div className="panel rounded-2xl p-5">
             <div className="flex items-center justify-between">
-              <div className="label">Today&apos;s best matches</div>
-              <span className="text-[11px] text-ink-faint">All rooms</span>
+              <div className="label">{copy.home.boardLabel}</div>
+              <span className="text-[11px] text-faint">{copy.home.boardSub}</span>
             </div>
             {daily === null ? (
-              <div className="mt-3 h-16 animate-pulse rounded-lg bg-panel-2/60" />
+              <div className="mt-3 space-y-2">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-7 animate-pulse rounded-md bg-surface-2" />
+                ))}
+              </div>
             ) : daily.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-dim">No scores yet today. The top spot is yours to take.</p>
+              <p className="mt-3 text-sm text-muted">{copy.home.boardEmpty}</p>
             ) : (
-              <ol className="mt-2 divide-y divide-line">
+              <ol className="mt-2 divide-y divide-hairline">
                 {daily.slice(0, 5).map((e, i) => (
                   <li key={`${e.code}-${e.name}-${i}`} className="flex items-center gap-3 py-2 text-sm">
-                    <span className="num w-5 text-ink-faint">{i + 1}</span>
+                    <span className={cn('num w-4 text-xs', i === 0 ? 'text-gold' : 'text-faint')}>{i + 1}</span>
                     <span>{e.avatar}</span>
-                    <span className="flex-1 truncate font-semibold">{e.name}</span>
-                    <span className={`num font-bold ${e.score >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {e.score > 0 ? '+' : ''}
-                      {e.score.toLocaleString('en-US')}
-                    </span>
+                    <span className="flex-1 truncate font-medium">{e.name}</span>
+                    <span className={cn('num font-semibold', toneClass(e.score))}>{fmtPts(e.score)}</span>
                   </li>
                 ))}
               </ol>
             )}
           </div>
-          <p className="text-center text-[11px] text-ink-faint">
-            Fictional companies on a simulated market. Not investment advice. Runs on Netlify Server.
-          </p>
+          <p className="px-1 text-center text-[11px] text-faint">{copy.brand.disclaimer} Runs on Netlify Server.</p>
         </motion.aside>
       </main>
     </div>

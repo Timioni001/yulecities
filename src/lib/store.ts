@@ -1,14 +1,11 @@
+import { toast as sonner } from 'sonner';
 import { create } from 'zustand';
 import type { Fx, RoomView, ServerMsg, TickPayload } from '../../shared/types.ts';
 import { loadMuted, saveMuted } from './identity.ts';
 
 export type ConnStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';
 
-export interface Toast {
-  id: number;
-  text: string;
-  tone: 'error' | 'info';
-}
+export type ToastTone = 'error' | 'info';
 
 interface GameState {
   status: ConnStatus;
@@ -18,13 +15,11 @@ interface GameState {
   history: Record<string, number[]>;
   /** server clock minus local clock */
   offset: number;
-  toasts: Toast[];
   muted: boolean;
   lastTickAt: number;
   setStatus: (s: ConnStatus) => void;
   receive: (m: ServerMsg) => void;
-  toast: (text: string, tone?: Toast['tone']) => void;
-  dismiss: (id: number) => void;
+  toast: (text: string, tone?: ToastTone) => void;
   toggleMute: () => void;
   reset: () => void;
 }
@@ -42,8 +37,6 @@ export function onTick(fn: TickListener): () => void {
   tickListeners.add(fn);
   return () => tickListeners.delete(fn);
 }
-
-let toastSeq = 0;
 
 function applyTick(room: RoomView, tick: TickPayload): RoomView {
   return {
@@ -64,7 +57,6 @@ export const useGame = create<GameState>((set, get) => ({
   room: null,
   history: {},
   offset: 0,
-  toasts: [],
   muted: loadMuted(),
   lastTickAt: 0,
 
@@ -116,12 +108,9 @@ export const useGame = create<GameState>((set, get) => ({
   },
 
   toast: (text, tone = 'info') => {
-    const id = ++toastSeq;
-    set({ toasts: [...get().toasts.slice(-2), { id, text, tone }] });
-    setTimeout(() => get().dismiss(id), 3800);
+    if (tone === 'error') sonner.error(text);
+    else sonner(text);
   },
-
-  dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 
   toggleMute: () => {
     const muted = !get().muted;

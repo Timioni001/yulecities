@@ -52,7 +52,7 @@ game/              server-authoritative engine (pure TypeScript, unit tested)
   app.ts           http.Server + WebSocket upgrade
 netlify/server/    Netlify Server entry
 scripts/           local dev server
-src/               Vite + React client
+src/               Vite + React client (Tailwind v4, lucide, sonner, vaul, motion, NumberFlow)
 ```
 
 ## Run locally
@@ -88,4 +88,5 @@ Optional environment variables:
 
 - Fictional companies on a simulated market. No real tickers, no data API, nothing that reads as investment advice.
 - All art is original: the Krampus face, logo and presents are hand-written SVG, and every sound is synthesized with Web Audio.
+- Design: a monochrome trading-floor look. Green and red only show moves, gold only marks the captain and winners, and frost blue is the single accent for the primary action. Geist and Geist Mono for UI and numbers, Archivo for display.
 - `prefers-reduced-motion` turns off snow and confetti and keeps the rest.
