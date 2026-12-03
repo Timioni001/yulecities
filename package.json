@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@netlify/blobs": "^11.1.12",
     "@netlify/server": "^0.1.6",
     "@number-flow/react": "^0.6.2",

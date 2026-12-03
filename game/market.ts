@@ -37,7 +37,7 @@ export function preMarketHistory(rng: Rng): Record<string, number[]> {
   for (const t of TICKERS) {
     const pts = [KICKOFF_PRICE];
     let p = KICKOFF_PRICE;
-    const vol = TIER_VOL[t.tier] * 3;
+    const vol = TIER_VOL[t.tier] * 2;
     for (let i = 1; i < PRE_HISTORY_POINTS; i++) {
       p = clampPrice(p / (1 + vol * rng.gaussian()));
       pts.push(round2(p));

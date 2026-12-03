@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* ------------------------------------------------------------------
+   Sleigh Street tokens. A trading floor at night in a snowstorm.
+   Meaning first: green = gains, red = losses, gold = captain and
+   winners. Frost blue is the interactive accent. Candy stripes are
+   reserved for the one primary action on a screen.
+------------------------------------------------------------------- */
+
+@theme {
+  --color-night: #070d1f;
+  --color-night-2: #0b1429;
+  --color-panel: #0f1a35;
+  --color-panel-2: #152243;
+  --color-panel-3: #1c2c55;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-ink: #eef3ff;
+  --color-ink-dim: #9fb0d6;
+  --color-ink-faint: #61729a;
+  --color-gain: #2fd07a;
+  --color-loss: #ff4d5e;
+  --color-gold: #ffc94a;
+  --color-frost: #8fd3ff;
+  --color-candy: #ff3b4e;
+  --color-pine: #1f8f57;
+  --color-krampus: #c2203a;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --animate-shake: shake 0.5s ease-in-out infinite;
+  --animate-float-up: float-up 2.6s ease-out forwards;
+  --animate-pulse-ring: pulse-ring 1.4s ease-out infinite;
+
+  @keyframes shake {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    20% { transform: rotate(-10deg) scale(1.05); }
+    40% { transform: rotate(9deg) scale(1.08); }
+    60% { transform: rotate(-7deg) scale(1.05); }
+    80% { transform: rotate(6deg) scale(1.02); }
+  }
+  @keyframes float-up {
+    0% { transform: translateY(0) scale(0.6); opacity: 0; }
+    15% { transform: translateY(-20px) scale(1.2); opacity: 1; }
+    100% { transform: translateY(-220px) scale(1); opacity: 0; }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgb(143 211 255 / 0.5); }
+    100% { box-shadow: 0 0 0 14px rgb(143 211 255 / 0); }
+  }
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 50% -200px, #18306b 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 100%, #2a0f2a 0%, transparent 60%),
+    var(--color-night);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.label {
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-ink-faint);
+}
+
+.candy {
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.16) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg, #ff5566, #e0263b);
+  background-size: 28px 28px, 100% 100%;
+  animation: candy-scroll 1.2s linear infinite;
+  box-shadow: 0 10px 30px -10px rgb(255 59 78 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+@keyframes candy-scroll {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 28px 0, 0 0; }
+}
+
+.glass {
+  background: linear-gradient(180deg, rgb(21 34 67 / 0.85), rgb(15 26 53 / 0.85));
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(10px);
+}
+
+.flash-up { animation: flash-up 0.9s ease-out; }
+.flash-down { animation: flash-down 0.9s ease-out; }
+@keyframes flash-up {
+  0% { background-color: rgb(47 208 122 / 0.35); }
+  100% { background-color: transparent; }
+}
+@keyframes flash-down {
+  0% { background-color: rgb(255 77 94 / 0.35); }
+  100% { background-color: transparent; }
+}
+
+.tape {
+  animation: tape 40s linear infinite;
+}
+@keyframes tape {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--color-frost); outline-offset: 2px; border-radius: 8px; }
+
+/* prefers-reduced-motion turns off snow and confetti (in JS). Everything
+   else keeps its motion, per the spec. */
