@@ -20,7 +20,7 @@ import { onRoomEvent, room, useRoom } from '../lib/net.ts';
 import { absolute, navigate, pageUrl } from '../lib/router.ts';
 import { paletteStyle } from '../retro/palettes.ts';
 import { StampArt } from '../retro/pixels.tsx';
-import { RetroPage } from '../retro/RetroPage.tsx';
+import { OccasionBanner, RetroPage } from '../retro/RetroPage.tsx';
 import { playDialUp } from '../retro/sound.ts';
 import { HitCounter, UnderConstruction } from '../retro/widgets.tsx';
 
@@ -83,6 +83,10 @@ export function GiftPage({ slug, gift }: { slug: string; gift: string | null }) 
   useEffect(
     () =>
       onRoomEvent((m) => {
+        if (m.t === 'deleted') {
+          setMissing(true);
+          return;
+        }
         if (m.t !== 'unwrapped' || phase !== 'idle') return;
         toast(g.unwrappedNow, { icon: '✨' });
         void load();
@@ -187,6 +191,7 @@ function Wrapped({ page, ring, hits, canOpen, shaking, onOpen }: { page: Wrapped
       <div className={`y2k hood-${page.neighborhood}`} style={{ ...paletteStyle(page.palette, page.neighborhood), minHeight: 'calc(100dvh - 48px)' }}>
         <WebringBar slug={page.slug} ring={ring} />
         <div className="y-wrap text-center">
+          <OccasionBanner occasion={page.occasion} name={page.name} />
           <UnderConstruction />
           <p className="y-small m-0 mt-2" style={{ color: 'var(--y-head)' }}>
             {g.wrappedFrom(page.from)}
@@ -258,6 +263,7 @@ function OpenPage({ page, ring, owner, hits, reveal, onTune }: { page: OpenView;
           name={page.name}
           from={page.from}
           hood={page.neighborhood}
+          occasion={page.occasion}
           palette={page.palette}
           stamps={page.stamps}
           tune={page.tune}

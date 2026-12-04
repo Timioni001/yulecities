@@ -4,6 +4,7 @@
 import { RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Hood, Stamp, Tune } from '../../shared/hoods.ts';
+import { OCCASION_META, occasionOf, type Occasion } from '../../shared/occasions.ts';
 import type { BlockKey, Blocks } from '../../shared/types.ts';
 import { cn } from '../lib/utils.ts';
 import { paletteStyle } from './palettes.ts';
@@ -16,6 +17,7 @@ export interface RetroPageProps {
   name: string;
   from: string;
   hood: Hood;
+  occasion?: Occasion;
   palette: string;
   stamps: Stamp[];
   tune: Tune;
@@ -103,6 +105,7 @@ export function RetroPage(p: RetroPageProps) {
     <div ref={p.innerRef} className={cn('y2k', `hood-${p.hood}`, p.className)} style={paletteStyle(p.palette, p.hood)}>
       {p.top}
       <div className="y-wrap">
+        {p.name ? <OccasionBanner occasion={p.occasion} name={p.name} /> : null}
         {/* Title */}
         <div className="y-block relative flex items-center justify-center gap-3">
           {stampAt(0, 44)}
@@ -250,6 +253,18 @@ export function RetroPage(p: RetroPageProps) {
           Part of the YuleCities holiday webring.
         </p>
       </div>
+    </div>
+  );
+}
+
+/** A ribbon over the page that says what it celebrates. */
+export function OccasionBanner({ occasion, name }: { occasion?: Occasion; name: string }) {
+  const m = OCCASION_META[occasionOf(occasion)];
+  return (
+    <div className="y-occasion" data-occasion={m.id}>
+      <span aria-hidden="true">*</span>
+      <span>{m.banner.replace('{Name}', name)}</span>
+      <span aria-hidden="true">*</span>
     </div>
   );
 }

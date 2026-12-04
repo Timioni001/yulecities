@@ -41,6 +41,11 @@ export class Store {
     return [...this.pages.values()];
   }
 
+  /** True when nobody lives at that address. */
+  free(slug: string): boolean {
+    return !this.pages.has(slug);
+  }
+
   private uniqueSlug(name: string): string {
     const base = slugify(name);
     if (!this.pages.has(base)) return base;
@@ -53,12 +58,15 @@ export class Store {
 
   async create(draft: Draft, extra: Partial<Page> = {}): Promise<Page> {
     const now = new Date().toISOString();
-    const slug = this.uniqueSlug(extra.slug ?? draft.brief.name);
+    const wanted = extra.slug ?? draft.slug;
+    const slug = wanted && this.free(wanted) ? wanted : this.uniqueSlug(wanted ?? draft.brief.name);
     const page: Page = {
       slug,
       name: draft.brief.name,
       from: draft.brief.from,
       neighborhood: draft.brief.hood,
+      occasion: draft.brief.occasion,
+      brief: draft.brief,
       blocks: draft.blocks,
       stamps: draft.stamps,
       palette: draft.palette,
@@ -72,6 +80,7 @@ export class Store {
       ringIndex: 0,
       giftKey: token(),
       ownerToken: null,
+      editKey: token(),
       ...extra,
     };
     page.slug = slug;
@@ -86,6 +95,45 @@ export class Store {
     this.pages.set(page.slug, page);
     this.ringCache = null;
     await this.kv.set(`page/${page.slug}`, page);
+  }
+
+  /** Replaces a wrapped page's contents. The address and keys stay. */
+  async update(page: Page, draft: Draft): Promise<Page> {
+    Object.assign(page, {
+      name: draft.brief.name,
+      from: draft.brief.from,
+      neighborhood: draft.brief.hood,
+      occasion: draft.brief.occasion,
+      brief: draft.brief,
+      blocks: draft.blocks,
+      stamps: draft.stamps,
+      palette: draft.palette,
+      tune: draft.tune,
+      hiddenNote: draft.hiddenNote,
+      opensAt: draft.opensAt,
+    } satisfies Partial<Page>);
+    await this.save(page);
+    return page;
+  }
+
+  /** Removes a page and its guestbook for good. */
+  async remove(slug: string): Promise<boolean> {
+    if (!this.pages.delete(slug)) return false;
+    this.books.delete(slug);
+    this.dirtyHits.delete(slug);
+    this.ringCache = null;
+    await Promise.all([this.kv.delete(`page/${slug}`), this.kv.delete(`guestbook/${slug}`)]);
+    await this.kv.set('index', [...this.pages.keys()]);
+    return true;
+  }
+
+  /** Who holds this key: the giver (editKey), the recipient (ownerToken) or nobody. */
+  role(slug: string, key: string | undefined): 'maker' | 'owner' | null {
+    const p = this.pages.get(slug);
+    if (!p || !key) return null;
+    if (p.ownerToken && p.ownerToken === key) return 'owner';
+    if (p.editKey && p.editKey === key) return 'maker';
+    return null;
   }
 
   /** Recipient opens the gift with its key. Returns null on a wrong key. */
@@ -114,13 +162,14 @@ export class Store {
         name: page.name,
         from: page.from,
         neighborhood: page.neighborhood,
+        occasion: page.occasion,
         palette: page.palette,
         opensAt: page.opensAt,
         createdAt: page.createdAt,
         hits: page.hits,
       };
     }
-    const { giftKey: _k, ownerToken: _o, hiddenNote: _n, wrapped: _w, ...rest } = page;
+    const { giftKey: _k, ownerToken: _o, editKey: _e, hiddenNote: _n, wrapped: _w, brief: _b, seeded: _s, ...rest } = page;
     return { ...rest, wrapped: false } satisfies OpenView;
   }
 
@@ -135,6 +184,7 @@ export class Store {
         wrapped: p.wrapped,
         hits: p.hits,
         createdAt: p.createdAt,
+        occasion: p.occasion,
       }));
     }
     // Hits change often; read them live.

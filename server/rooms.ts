@@ -243,6 +243,11 @@ export class Hub {
     this.toRoom(slug, { t: 'unwrapped' });
   }
 
+  /** Tells a page's room the page is gone. */
+  deleted(slug: string): void {
+    this.toRoom(slug, { t: 'deleted' });
+  }
+
   private broadcastRing(): void {
     const live = this.live();
     const msg: ServerMsg = { t: 'ring', surfers: this.surfers, live };

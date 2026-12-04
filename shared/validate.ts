@@ -2,6 +2,7 @@
 // checked here, so templates only ever see clean, bounded text.
 import { z } from 'zod/v4';
 import { ALL_PALETTES, AVATARS, HOODS, STAMPS, TUNES } from './hoods.ts';
+import { OCCASIONS } from './occasions.ts';
 
 /** One line of plain text: no tags, no control chars, no em dashes. */
 export function cleanText(s: unknown, max: number): string {
@@ -40,6 +41,7 @@ export const briefSchema = z.object({
   relation: line(40),
   from: line(24),
   hood: z.enum(HOODS),
+  occasion: z.enum(OCCASIONS).catch('christmas'),
 });
 
 export const draftSchema = z.object({
@@ -50,6 +52,7 @@ export const draftSchema = z.object({
   tune: z.enum(TUNES),
   hiddenNote: line(400),
   opensAt: z.string().datetime().nullable(),
+  slug: z.string().max(40).optional(),
 });
 
 export const avatarSchema = z.enum(AVATARS);

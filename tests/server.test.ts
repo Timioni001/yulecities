@@ -14,7 +14,7 @@ const kv = new MemoryKV();
 
 beforeAll(async () => {
   const env = { YULE_DISABLE_AI: '1' };
-  app = await createApp({ env, kv, generator: createGenerator({ env, log: () => {}, paceMs: 0 }), geo: () => ({ city: 'Lagos' }) });
+  app = await createApp({ env, kv, generator: createGenerator({ env, log: () => {}, paceMs: 0 }), geo: () => ({ city: 'London' }) });
   await new Promise<void>((r) => app.server.listen(0, r));
   const port = (app.server.address() as AddressInfo).port;
   base = `http://127.0.0.1:${port}`;
@@ -49,7 +49,7 @@ describe('yulecities server', () => {
   });
 
   it('builds, wraps, hides contents, opens and goes live', async () => {
-    const brief = { name: 'Zoë', loves: ['plants', 'suya'], joke: 'always late', relation: 'my sister', from: 'Tunde', hood: 'gingerbread' };
+    const brief = { name: 'Zoë', loves: ['plants', 'mince pies'], joke: 'always late', relation: 'my sister', from: 'Jack', hood: 'gingerbread', occasion: 'birthday' };
     const res = await fetch(`${base}/api/build`, { method: 'POST', body: JSON.stringify(brief) });
     expect(res.headers.get('content-type')).toContain('text/event-stream');
     const text = await res.text();
@@ -74,7 +74,7 @@ describe('yulecities server', () => {
     // A stranger watches the box while the recipient opens it.
     const watcher = client();
     await watcher.open;
-    watcher.ws.send(JSON.stringify({ t: 'enter', slug: 'zoe', name: 'Kemi', avatar: 'owl', clientId: 'K' }));
+    watcher.ws.send(JSON.stringify({ t: 'enter', slug: 'zoe', name: 'Sophie', avatar: 'owl', clientId: 'K' }));
     const room = await watcher.until('room');
     expect(room.hits).toBe(1);
 
@@ -90,12 +90,12 @@ describe('yulecities server', () => {
     await owner.open;
     owner.ws.send(JSON.stringify({ t: 'enter', slug: 'zoe', name: 'ignored', avatar: 'cat', clientId: 'Z', ownerToken: opened.ownerToken }));
     const join = await watcher.until('presence', (m) => !!m.joined);
-    expect(join.joined).toMatchObject({ name: 'Zoë', owner: true, city: 'Lagos' });
-    watcher.ws.send(JSON.stringify({ t: 'enter', slug: 'zoe', name: 'Kemi', avatar: 'owl', clientId: 'K' }));
+    expect(join.joined).toMatchObject({ name: 'Zoë', owner: true, city: 'London' });
+    watcher.ws.send(JSON.stringify({ t: 'enter', slug: 'zoe', name: 'Sophie', avatar: 'owl', clientId: 'K' }));
     await new Promise((r) => setTimeout(r, 30));
-    owner.ws.send(JSON.stringify({ t: 'sign', text: 'Thank you Tunde!!' }));
+    owner.ws.send(JSON.stringify({ t: 'sign', text: 'Thank you Jack!!' }));
     const entry = await watcher.until('guestbook');
-    expect(entry.entry).toMatchObject({ name: 'Zoë', owner: true, text: 'Thank you Tunde!!' });
+    expect(entry.entry).toMatchObject({ name: 'Zoë', owner: true, text: 'Thank you Jack!!' });
 
     // Only the owner can change the tune.
     const no = await fetch(`${base}/api/pages/zoe/tune`, { method: 'POST', body: JSON.stringify({ token: 'x', tune: 'aurora' }) });
@@ -117,9 +117,73 @@ describe('yulecities server', () => {
     const p = again.store.get('zoe');
     expect(p?.wrapped).toBe(false);
     expect(p?.tune).toBe('aurora');
-    expect((await again.store.guestbook('zoe'))[0].text).toBe('Thank you Tunde!!');
+    expect((await again.store.guestbook('zoe'))[0].text).toBe('Thank you Jack!!');
     expect(again.store.size).toBe(22);
     await again.shutdown();
+  });
+
+  it('lets the giver claim an address, then manage, edit and delete the page', async () => {
+    const taken = await (await fetch(`${base}/api/slug?name=emily`)).json();
+    expect(taken).toMatchObject({ slug: 'emily', available: false });
+    const reserved = await (await fetch(`${base}/api/slug?name=console`)).json();
+    expect(reserved.available).toBe(false);
+    const free = await (await fetch(`${base}/api/slug?name=${encodeURIComponent('Nan & Grandad')}`)).json();
+    expect(free).toMatchObject({ slug: 'nan-grandad', available: true });
+
+    const brief = { name: 'Nan', loves: ['bingo', 'trifle'], joke: '', relation: 'my nan', from: 'Jack', hood: 'fireplace', occasion: 'thanks' };
+    const draft = { brief, blocks: { title: 'Nan HQ', marquee: 'hi', welcome: 'Welcome to Nan HQ.', about: ['a'], top5: ['t'], coolLinks: [{ label: 'l', blurb: 'b' }], guestbookPrompt: 'Sign!' }, palette: 'ember', stamps: [], tune: 'snowfall', hiddenNote: 'Secret thanks', opensAt: null, slug: 'Nan & Grandad' };
+    const made = await (await fetch(`${base}/api/pages`, { method: 'POST', body: JSON.stringify(draft) })).json();
+    expect(made.slug).toBe('nan-grandad');
+    expect(made.editKey).toBeTruthy();
+    expect((await fetch(`${base}/api/pages`, { method: 'POST', body: JSON.stringify(draft) })).status).toBe(409);
+
+    // The public view never carries the edit key or brief.
+    const pub = await (await fetch(`${base}/api/pages/nan-grandad`)).json();
+    expect(JSON.stringify(pub)).not.toContain(made.editKey);
+    expect(pub.page.occasion).toBe('thanks');
+
+    expect((await fetch(`${base}/api/manage/nan-grandad?key=nope`)).status).toBe(403);
+    const mv = await (await fetch(`${base}/api/manage/nan-grandad?key=${made.editKey}`)).json();
+    expect(mv).toMatchObject({ role: 'maker', wrapped: true, canEdit: true, canDelete: true, giftKey: made.giftKey, guestbook: 0 });
+    expect(mv.draft.hiddenNote).toBe('Secret thanks');
+
+    const edit = await fetch(`${base}/api/manage/nan-grandad`, { method: 'PUT', body: JSON.stringify({ key: made.editKey, draft: { ...mv.draft, blocks: { ...mv.draft.blocks, title: 'Nan Is The Best' } } }) });
+    expect(edit.status).toBe(200);
+    expect(app.store.get('nan-grandad')?.blocks.title).toBe('Nan Is The Best');
+
+    // Once opened, the giver can no longer edit or delete; the owner can delete.
+    const opened = await (await fetch(`${base}/api/pages/nan-grandad/open`, { method: 'POST', body: JSON.stringify({ key: made.giftKey }) })).json();
+    const after = await (await fetch(`${base}/api/manage/nan-grandad?key=${made.editKey}`)).json();
+    expect(after).toMatchObject({ canEdit: false, canDelete: false });
+    expect(after.giftKey).toBeUndefined();
+    expect((await fetch(`${base}/api/manage/nan-grandad?key=${made.editKey}`, { method: 'DELETE' })).status).toBe(409);
+    const ownerView = await (await fetch(`${base}/api/manage/nan-grandad?key=${opened.ownerToken}`)).json();
+    expect(ownerView).toMatchObject({ role: 'owner', canDelete: true });
+    expect((await fetch(`${base}/api/manage/nan-grandad?key=${opened.ownerToken}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await fetch(`${base}/api/pages/nan-grandad`)).status).toBe(404);
+  });
+
+  it('swaps the first seed list for the English one, keeping pages people made', async () => {
+    const old = new MemoryKV();
+    const legacy = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: old, seed: false });
+    const d = (name: string, from: string): Draft => ({
+      brief: { name, loves: ['x'], joke: '', relation: '', from, hood: 'tinsel', occasion: 'christmas' },
+      blocks: { title: 't', marquee: 'm', welcome: 'w', about: ['a'], top5: ['t'], coolLinks: [{ label: 'l', blurb: 'b' }], guestbookPrompt: 'g' },
+      palette: 'disco', stamps: [], tune: 'jingle-pop', hiddenNote: '', opensAt: null,
+    });
+    await legacy.store.create(d('Ada', 'Tunde'), { slug: 'ada' });
+    await legacy.store.create(d('Ada', 'Tunde'), { slug: 'ada-2' });
+    await legacy.store.create(d('Mo', 'Chidi'), { slug: 'mo' });
+    await legacy.store.create(d('Kemi', 'Real Friend'), { slug: 'kemi' });
+    await legacy.shutdown();
+    const next = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: old });
+    expect(next.store.get('ada')).toBeUndefined();
+    expect(next.store.get('ada-2')).toBeUndefined();
+    expect(next.store.get('mo')).toBeUndefined();
+    expect(next.store.get('kemi')?.from).toBe('Real Friend');
+    expect(next.store.get('emily')?.from).toBe('Jack');
+    expect(next.store.size).toBe(21);
+    await next.shutdown();
   });
 
   it('rejects bad input and moderates pages', async () => {

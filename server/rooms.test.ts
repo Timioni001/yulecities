@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerMsg } from '../shared/types.ts';
 import { MemoryKV } from './kv.ts';
 import { Hub, type Sock } from './rooms.ts';
-import { seedIfEmpty } from './seed.ts';
+import { seedAndMigrate } from './seed.ts';
 import { Store } from './store.ts';
 
 function fakeSock() {
@@ -14,7 +14,7 @@ function fakeSock() {
 async function setup() {
   let now = 1_000_000;
   const store = new Store(new MemoryKV());
-  await seedIfEmpty(store);
+  await seedAndMigrate(store);
   const hub = new Hub({ store, moderator: { check: async (t) => ({ ok: !/badword/.test(t), reason: 'nope' }) }, now: () => now });
   return { store, hub, tick: (ms: number) => (now += ms) };
 }
@@ -26,33 +26,33 @@ describe('hub', () => {
     const { store, hub, tick } = await setup();
     const a = fakeSock();
     const b = fakeSock();
-    const ca = hub.connect(a.sock, 'Lagos');
+    const ca = hub.connect(a.sock, 'London');
     const cb = hub.connect(b.sock);
-    const before = store.get('ada')!.hits;
-    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'ada', name: 'Tunde', avatar: 'cat', clientId: 'A' }));
+    const before = store.get('emily')!.hits;
+    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'emily', name: 'Jack', avatar: 'cat', clientId: 'A' }));
     await tick0();
-    cb.onMessage(JSON.stringify({ t: 'enter', slug: 'ada', name: 'Kemi', avatar: 'owl', clientId: 'B' }));
+    cb.onMessage(JSON.stringify({ t: 'enter', slug: 'emily', name: 'Sophie', avatar: 'owl', clientId: 'B' }));
     await tick0();
-    expect(b.last('room')!.visitors.map((v) => v.name).sort()).toEqual(['Kemi', 'Tunde']);
-    expect(b.last('room')!.visitors.find((v) => v.name === 'Tunde')!.city).toBe('Lagos');
-    expect(a.last('presence')!.joined!.name).toBe('Kemi');
-    expect(store.get('ada')!.hits).toBe(before + 2);
+    expect(b.last('room')!.visitors.map((v) => v.name).sort()).toEqual(['Jack', 'Sophie']);
+    expect(b.last('room')!.visitors.find((v) => v.name === 'Jack')!.city).toBe('London');
+    expect(a.last('presence')!.joined!.name).toBe('Sophie');
+    expect(store.get('emily')!.hits).toBe(before + 2);
 
     // A refresh within 10 minutes does not count.
-    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'ada', name: 'Tunde', avatar: 'cat', clientId: 'A' }));
+    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'emily', name: 'Jack', avatar: 'cat', clientId: 'A' }));
     await tick0();
-    expect(store.get('ada')!.hits).toBe(before + 2);
+    expect(store.get('emily')!.hits).toBe(before + 2);
     tick(11 * 60_000);
-    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'ada', name: 'Tunde', avatar: 'cat', clientId: 'A' }));
+    ca.onMessage(JSON.stringify({ t: 'enter', slug: 'emily', name: 'Jack', avatar: 'cat', clientId: 'A' }));
     await tick0();
-    expect(store.get('ada')!.hits).toBe(before + 3);
+    expect(store.get('emily')!.hits).toBe(before + 3);
 
-    cb.onMessage(JSON.stringify({ t: 'sign', text: 'Happy holidays Ada!' }));
+    cb.onMessage(JSON.stringify({ t: 'sign', text: 'Happy holidays Emily!' }));
     await tick0();
     await tick0();
-    expect(a.last('guestbook')!.entry.text).toBe('Happy holidays Ada!');
+    expect(a.last('guestbook')!.entry.text).toBe('Happy holidays Emily!');
     expect(b.last('signed')!.ok).toBe(true);
-    expect((await store.guestbook('ada'))[0].text).toBe('Happy holidays Ada!');
+    expect((await store.guestbook('emily'))[0].text).toBe('Happy holidays Emily!');
 
     // Rate limit, then moderation.
     cb.onMessage(JSON.stringify({ t: 'sign', text: 'again' }));
@@ -68,7 +68,7 @@ describe('hub', () => {
     const target = b.last('room')!.you;
     ca.onMessage(JSON.stringify({ t: 'snowball', to: target }));
     await tick0();
-    expect(b.last('snowball')).toMatchObject({ to: target, fromName: 'Tunde' });
+    expect(b.last('snowball')).toMatchObject({ to: target, fromName: 'Jack' });
 
     cb.onClose();
     expect(a.last('presence')!.left).toBe(target);

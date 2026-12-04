@@ -312,6 +312,24 @@
 }
 
 /* Marquee without <marquee> */
+.y2k .y-occasion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 16px;
+  border: 2px outset var(--y-border);
+  background: var(--y-accent);
+  color: var(--y-bg);
+  font-family: "Comic Sans MS", "Comic Neue", cursive;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+  transform: rotate(-1deg);
+}
 .y2k .y-marquee {
   overflow: hidden;
   white-space: nowrap;

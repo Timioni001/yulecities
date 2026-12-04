@@ -1,5 +1,6 @@
 // Shared between the Netlify Server and the browser.
 import type { Avatar, Hood, Stamp, Tune } from './hoods.ts';
+import type { Occasion } from './occasions.ts';
 
 export interface Blocks {
   title: string;
@@ -21,6 +22,7 @@ export interface Brief {
   relation: string;
   from: string;
   hood: Hood;
+  occasion: Occasion;
 }
 
 /** Everything the giver decides before wrapping. */
@@ -32,14 +34,19 @@ export interface Draft {
   tune: Tune;
   hiddenNote: string;
   opensAt: string | null;
+  /** A custom address, picked by the giver. */
+  slug?: string;
 }
 
-/** Stored page. giftKey and ownerToken never leave the server. */
+/** Stored page. giftKey, editKey and ownerToken never leave the server, except to the person they belong to. */
 export interface Page {
   slug: string;
   name: string;
   from: string;
   neighborhood: Hood;
+  occasion?: Occasion;
+  /** The writer's brief, so the maker can edit the page while it is wrapped. */
+  brief?: Brief;
   blocks: Blocks;
   stamps: Stamp[];
   palette: string;
@@ -53,7 +60,10 @@ export interface Page {
   ringIndex: number;
   giftKey: string;
   ownerToken: string | null;
+  /** Lets the giver manage the page from the console. */
+  editKey?: string;
   pinned?: boolean;
+  seeded?: number;
 }
 
 /** A wrapped page as strangers see it: no contents at all. */
@@ -63,13 +73,14 @@ export interface WrappedView {
   name: string;
   from: string;
   neighborhood: Hood;
+  occasion?: Occasion;
   palette: string;
   opensAt: string | null;
   createdAt: string;
   hits: number;
 }
 
-export type OpenView = Omit<Page, 'giftKey' | 'ownerToken' | 'hiddenNote' | 'wrapped'> & { wrapped: false };
+export type OpenView = Omit<Page, 'giftKey' | 'ownerToken' | 'editKey' | 'hiddenNote' | 'wrapped' | 'brief' | 'seeded'> & { wrapped: false };
 export type PageView = WrappedView | OpenView;
 
 export interface RingEntry {
@@ -81,6 +92,32 @@ export interface RingEntry {
   wrapped: boolean;
   hits: number;
   createdAt: string;
+  occasion?: Occasion;
+}
+
+/** What the console shows to the giver (role maker) or the recipient (role owner). */
+export interface ManageView {
+  role: 'maker' | 'owner';
+  slug: string;
+  name: string;
+  from: string;
+  occasion: Occasion;
+  neighborhood: Hood;
+  palette: string;
+  stamps: Stamp[];
+  title: string;
+  wrapped: boolean;
+  opensAt: string | null;
+  createdAt: string;
+  openedAt: string | null;
+  hits: number;
+  guestbook: number;
+  live: number;
+  /** Only for the maker, while the page is wrapped. */
+  giftKey?: string;
+  draft?: Draft;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
 export interface GuestbookEntry {
@@ -122,6 +159,7 @@ export type ServerMsg =
   | { t: 'sparkle'; id: string; x: number; y: number }
   | { t: 'ring'; surfers: number; live: Record<string, number> }
   | { t: 'unwrapped' }
+  | { t: 'deleted' }
   | { t: 'error'; message: string }
   | { t: 'pong' };
 

@@ -28,7 +28,7 @@ export const useRoom = create<RoomState>(() => ({
   profile: loadProfile(),
 }));
 
-type Ev = Extract<ServerMsg, { t: 'snowball' | 'sparkle' | 'unwrapped' | 'signed' }>;
+type Ev = Extract<ServerMsg, { t: 'snowball' | 'sparkle' | 'unwrapped' | 'deleted' | 'signed' }>;
 const listeners = new Set<(m: Ev) => void>();
 export function onRoomEvent(fn: (m: Ev) => void): () => void {
   listeners.add(fn);
@@ -74,6 +74,7 @@ function handle(m: ServerMsg): void {
     case 'snowball':
     case 'sparkle':
     case 'unwrapped':
+    case 'deleted':
     case 'signed':
       for (const fn of listeners) fn(m);
       return;

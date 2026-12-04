@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { neighbors, orderRing, randomOther } from '../shared/ring.ts';
+import { OCCASIONS } from '../shared/occasions.ts';
 import { BLOCK_ORDER, type Brief } from '../shared/types.ts';
 import { blocksSchema, cleanText } from '../shared/validate.ts';
 import { templateArt, templateBlocks } from './fallback.ts';
 import { parseLine } from './generate.ts';
 import { localCheck } from './moderate.ts';
-import { isSlug, slugify } from './util.ts';
+import { checkSlug, isSlug, slugify } from './util.ts';
 
-const brief: Brief = { name: 'Ada', loves: ['plants', 'suya', 'podcasts'], joke: 'always late', relation: 'my sister', from: 'Tunde', hood: 'gingerbread' };
+const brief: Brief = { name: 'Emily', loves: ['plants', 'mince pies', 'podcasts'], joke: 'always late', relation: 'my sister', from: 'Jack', hood: 'gingerbread', occasion: 'christmas' };
 
 describe('ring', () => {
   const pages = [
@@ -32,11 +33,18 @@ describe('ring', () => {
 
 describe('slugs and text', () => {
   it('slugifies names', () => {
-    expect(slugify('Adaeze O.')).toBe('adaeze-o');
+    expect(slugify('Mary Jane O.')).toBe('mary-jane-o');
     expect(slugify('Zoë  Ünal!!')).toBe('zoe-unal');
     expect(slugify('***')).toBe('friend');
-    expect(isSlug('ada')).toBe(true);
-    expect(isSlug('-ada')).toBe(false);
+    expect(isSlug('emily')).toBe(true);
+    expect(isSlug('-emily')).toBe(false);
+  });
+  it('checks custom addresses', () => {
+    expect(checkSlug('Emily Rose!')).toEqual({ slug: 'emily-rose' });
+    expect(checkSlug('https://yulecities.netlify.app/~nan')).toEqual({ slug: 'nan' });
+    expect(checkSlug('ok').error).toBeTruthy();
+    expect(checkSlug('***').error).toBeTruthy();
+    expect(checkSlug('Netlify').error).toBe('That address is reserved.');
   });
   it('strips tags, control chars and em dashes', () => {
     expect(cleanText('<b>hi</b>\u0007 there — friend', 50)).toBe('hi there , friend');
@@ -48,10 +56,25 @@ describe('template writer', () => {
     for (const hood of ['fireplace', 'snowfield', 'tinsel', 'gingerbread', 'workshop', 'aurora'] as const) {
       const b = templateBlocks({ ...brief, hood });
       expect(blocksSchema.safeParse(b).success).toBe(true);
-      expect(b.title).toContain('Ada');
+      expect(b.title).toContain('Emily');
       const text = Object.values(b).flat().map((v) => (typeof v === 'string' ? v : `${v.label} ${v.blurb}`)).join(' ');
       expect(text).not.toMatch(/[\u2014{}]/);
     }
+  });
+  it('writes for every occasion', () => {
+    for (const occasion of OCCASIONS) {
+      const b = templateBlocks({ ...brief, occasion });
+      expect(blocksSchema.safeParse(b).success).toBe(true);
+      const text = Object.values(b).flat().map((v) => (typeof v === 'string' ? v : `${v.label} ${v.blurb}`)).join(' ');
+      expect(text).not.toMatch(/[\u2014{}]/);
+      expect(text).toContain('Emily');
+    }
+    const bday = [0, 1, 2, 3, 4, 5].map((salt) => templateBlocks({ ...brief, occasion: 'birthday' }, salt));
+    expect(bday.some((b) => /birthday/i.test(`${b.title} ${b.marquee} ${b.welcome}`))).toBe(true);
+  });
+  it('says who is whose relation the right way round', () => {
+    const b = templateBlocks(brief);
+    expect(b.about.join(' ')).toContain("Jack's sister");
   });
   it('is repeatable and picks art from the neighborhood', () => {
     expect(templateBlocks(brief)).toEqual(templateBlocks(brief));
@@ -61,7 +84,7 @@ describe('template writer', () => {
 
 describe('model line parser', () => {
   it('accepts valid blocks and rejects junk', () => {
-    expect(parseLine('{"key":"title","value":"Ada\'s Page"}')).toEqual({ key: 'title', value: "Ada's Page" });
+    expect(parseLine('{"key":"title","value":"Emily\'s Page"}')).toEqual({ key: 'title', value: "Emily's Page" });
     expect(parseLine('{"key":"title","value":""}')).toBeNull();
     expect(parseLine('{"key":"script","value":"x"}')).toBeNull();
     expect(parseLine('not json')).toBeNull();
@@ -82,6 +105,6 @@ describe('local moderation', () => {
     expect(localCheck('you are a bitch', 'guestbook').ok).toBe(false);
     expect(localCheck('visit www.spam.com', 'guestbook').ok).toBe(false);
     expect(localCheck('aaaaaaaaaaaaaaaaaa', 'guestbook').ok).toBe(false);
-    expect(localCheck('Happy holidays Ada!!', 'guestbook').ok).toBe(true);
+    expect(localCheck('Happy holidays Emily!!', 'guestbook').ok).toBe(true);
   });
 });

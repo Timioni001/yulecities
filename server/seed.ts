@@ -3,34 +3,46 @@
 // the store is empty, and look like gifts that were opened days ago.
 
 import { HOOD_META, type Avatar, type Hood, type Tune } from '../shared/hoods.ts';
+import type { Occasion } from '../shared/occasions.ts';
 import type { Blocks, Brief, Draft, GuestbookEntry } from '../shared/types.ts';
 import { templateArt, templateBlocks } from './fallback.ts';
 import type { Store } from './store.ts';
-import { hash, seeded, token } from './util.ts';
+import { hash, seeded, slugify, token } from './util.ts';
 
-type Seed = Omit<Brief, 'hood'> & { hood: Hood; note: string };
+type Seed = Omit<Brief, 'hood' | 'occasion'> & { hood: Hood; occasion?: Occasion; note: string };
+
+/** Bump when the seed list changes. Older seed pages are swapped out on boot. */
+export const SEED_VERSION = 2;
 
 export const SEEDS: Seed[] = [
-  { name: 'Ada', loves: ['houseplants', 'suya', 'crime podcasts'], joke: 'always 15 minutes late, even to her own party', relation: 'my sister', from: 'Tunde', hood: 'gingerbread', note: 'For the girl who keeps 40 plants alive and still forgets her keys.' },
-  { name: 'Marcus', loves: ['mechanical keyboards', 'retro games', 'hot sauce'], joke: 'owns more keycaps than socks', relation: 'my roommate', from: 'Lena', hood: 'workshop', note: 'Thanks for fixing my laptop. Twice.' },
+  { name: 'Emily', loves: ['houseplants', 'mince pies', 'crime podcasts'], joke: 'always 15 minutes late, even to her own party', relation: 'my sister', from: 'Jack', hood: 'gingerbread', note: 'For the girl who keeps 40 plants alive and still forgets her keys.' },
+  { name: 'James', loves: ['mechanical keyboards', 'retro games', 'hot sauce'], joke: 'owns more keycaps than socks', relation: 'my flatmate', from: 'Lucy', hood: 'workshop', note: 'Thanks for fixing my laptop. Twice.' },
   { name: 'Grandma Rose', loves: ['crosswords', 'her garden', 'baking scones'], joke: 'beats everyone at Scrabble and pretends she did not', relation: 'my grandma', from: 'Ellie', hood: 'fireplace', note: 'Your scone recipe lives on this page now.' },
-  { name: 'Kemi', loves: ['afrobeats', 'thrifting', 'karaoke'], joke: 'turns every car ride into a concert', relation: 'my best friend', from: 'Zara', hood: 'tinsel', note: 'Never stop singing badly in the car.' },
-  { name: 'Theo', loves: ['stargazing', 'poetry', 'long walks'], joke: 'names every cat he meets', relation: 'my partner', from: 'Sam', hood: 'aurora', note: 'You are my favourite constellation.' },
-  { name: 'Priya', loves: ['skiing', 'mountain sunrises', 'chai'], joke: 'packs a thermos for a 10 minute walk', relation: 'my cousin', from: 'Anika', hood: 'snowfield', note: 'Save me a seat on the first lift.' },
-  { name: 'Coach Dan', loves: ['five-a-side football', 'whistles', 'orange slices'], joke: 'says "one more lap" and means five', relation: 'our coach', from: 'The Under 12s', hood: 'tinsel', note: 'From the whole team. We still hate laps.' },
-  { name: 'Mo', loves: ['jollof rice', 'cooking for crowds', 'old Nollywood'], joke: 'cooks for 20 when 4 people are coming', relation: 'my uncle', from: 'Chidi', hood: 'gingerbread', note: 'The jollof wars are over. You won.' },
-  { name: 'Sofia', loves: ['knitting', 'rainy days', 'fantasy novels'], joke: 'has a scarf for every season, including summer', relation: 'my aunt', from: 'Marta', hood: 'fireplace', note: 'This page is warmer than your scarves. Almost.' },
-  { name: 'Jun', loves: ['robots', 'electronics', 'bubble tea'], joke: 'once built a robot to water a single cactus', relation: 'my lab partner', from: 'Iris', hood: 'workshop', note: 'Beep boop. Happy holidays.' },
-  { name: 'Hannah', loves: ['ice skating', 'hot chocolate', 'winter photography'], joke: 'takes 300 photos of the same snowflake', relation: 'my friend', from: 'Noor', hood: 'snowfield', note: 'Snowflake number 301 is on me.' },
-  { name: 'Luca', loves: ['vinyl records', 'jazz', 'midnight snacks'], joke: 'can name the album from one drum fill', relation: 'my brother', from: 'Gia', hood: 'aurora', note: 'Put a record on. You earned it.' },
-  { name: 'Amara', loves: ['dance', 'glitter', 'birthday cake'], joke: 'celebrates her birthday for the whole month', relation: 'my daughter', from: 'Mum', hood: 'tinsel', note: 'My little star, shining on the whole internet.' },
-  { name: 'Felix', loves: ['board games', 'puns', 'spicy noodles'], joke: 'brings a 4 hour board game to every party', relation: 'my colleague', from: 'Ruth', hood: 'workshop', note: 'You are the best pun-ishment.' },
-  { name: 'Nana Yaa', loves: ['storytelling', 'kente', 'palm wine'], joke: 'every story starts with "in my day"', relation: 'my grandmother', from: 'Kofi', hood: 'fireplace', note: 'Your stories, now on the world wide web.' },
-  { name: 'Oliver', loves: ['cross-country running', 'maps', 'porridge'], joke: 'runs in the snow on purpose', relation: 'my dad', from: 'Bea', hood: 'snowfield', note: 'Slow down sometimes. Or don\'t. Love you.' },
-  { name: 'Zainab', loves: ['calligraphy', 'the moon', 'mint tea'], joke: 'writes shopping lists in perfect calligraphy', relation: 'my friend', from: 'Hafsa', hood: 'aurora', note: 'Your handwriting deserves a museum.' },
-  { name: 'Ben', loves: ['sourdough', 'cheese boards', 'cookbooks'], joke: 'named his sourdough starter Gerald', relation: 'my husband', from: 'Clara', hood: 'gingerbread', note: 'Gerald says happy holidays too.' },
-  { name: 'Ifeoma', loves: ['coding', 'chess', 'sci-fi films'], joke: 'debugs her dreams', relation: 'my teammate', from: 'Ade', hood: 'workshop', note: 'Ship it. Then sleep.' },
-  { name: 'Ruby', loves: ['her dog Biscuit', 'sledging', 'marshmallows'], joke: 'Biscuit has more friends than she does', relation: 'my neighbour', from: 'The Okafors', hood: 'snowfield', note: 'From next door, with marshmallows.' },
+  { name: 'Chloe', loves: ['karaoke', 'charity shops', 'Christmas jumpers'], joke: 'turns every car ride into a concert', relation: 'my best friend', from: 'Sophie', hood: 'tinsel', note: 'Never stop singing badly in the car.' },
+  { name: 'Theo', loves: ['stargazing', 'poetry', 'long walks'], joke: 'names every cat he meets', relation: 'my partner', from: 'Sam', hood: 'aurora', occasion: 'valentine', note: 'You are my favourite constellation.' },
+  { name: 'Harriet', loves: ['skiing', 'mountain sunrises', "builder's tea"], joke: 'packs a flask for a 10 minute walk', relation: 'my cousin', from: 'Imogen', hood: 'snowfield', note: 'Save me a seat on the first lift.' },
+  { name: 'Coach Dan', loves: ['five-a-side football', 'whistles', 'orange slices'], joke: 'says "one more lap" and means five', relation: 'our coach', from: 'The Under 12s', hood: 'tinsel', occasion: 'thanks', note: 'From the whole team. We still hate laps.' },
+  { name: 'Uncle Pete', loves: ['roast dinners', 'cooking for crowds', 'old Westerns'], joke: 'cooks for 20 when 4 people are coming', relation: 'my uncle', from: 'George', hood: 'gingerbread', note: 'The roast potato wars are over. You won.' },
+  { name: 'Aunt Margaret', loves: ['knitting', 'rainy days', 'fantasy novels'], joke: 'has a scarf for every season, including summer', relation: 'my aunt', from: 'Alice', hood: 'fireplace', note: 'This page is warmer than your scarves. Almost.' },
+  { name: 'Oscar', loves: ['robots', 'electronics', 'custard creams'], joke: 'once built a robot to water a single cactus', relation: 'my lab partner', from: 'Florence', hood: 'workshop', occasion: 'congrats', note: 'Dr Oscar. It has a ring to it.' },
+  { name: 'Hannah', loves: ['ice skating', 'hot chocolate', 'winter photography'], joke: 'takes 300 photos of the same snowflake', relation: 'my friend', from: 'Grace', hood: 'snowfield', note: 'Snowflake number 301 is on me.' },
+  { name: 'Henry', loves: ['vinyl records', 'jazz', 'midnight snacks'], joke: 'can name the album from one drum fill', relation: 'my brother', from: 'Isla', hood: 'aurora', occasion: 'birthday', note: 'Put a record on. You earned it.' },
+  { name: 'Poppy', loves: ['dance', 'glitter', 'birthday cake'], joke: 'celebrates her birthday for the whole month', relation: 'my daughter', from: 'Mum', hood: 'tinsel', occasion: 'birthday', note: 'My little star, shining on the whole internet.' },
+  { name: 'Felix', loves: ['board games', 'puns', 'fish and chips'], joke: 'brings a 4 hour board game to every party', relation: 'my colleague', from: 'Ruth', hood: 'workshop', occasion: 'thanks', note: 'You are the best pun-ishment.' },
+  { name: 'Grandad Arthur', loves: ['storytelling', 'his allotment', 'a proper brew'], joke: 'every story starts with "in my day"', relation: 'my grandad', from: 'William', hood: 'fireplace', note: 'Your stories, now on the world wide web.' },
+  { name: 'Oliver', loves: ['cross-country running', 'maps', 'porridge'], joke: 'runs in the snow on purpose', relation: 'my dad', from: 'Bea', hood: 'snowfield', occasion: 'newyear', note: "Slow down sometimes. Or don't. Love you." },
+  { name: 'Charlotte', loves: ['calligraphy', 'the moon', 'Earl Grey'], joke: 'writes shopping lists in perfect calligraphy', relation: 'my friend', from: 'Amelia', hood: 'aurora', occasion: 'justbecause', note: 'Your handwriting deserves a museum.' },
+  { name: 'Ben', loves: ['sourdough', 'cheese boards', 'cookbooks'], joke: 'named his sourdough starter Gerald', relation: 'my husband', from: 'Clara', hood: 'gingerbread', note: 'Gerald says merry Christmas too.' },
+  { name: 'Lily', loves: ['coding', 'chess', 'sci-fi films'], joke: 'debugs her dreams', relation: 'my teammate', from: 'Tom', hood: 'workshop', occasion: 'congrats', note: 'Ship it. Then sleep.' },
+  { name: 'Ruby', loves: ['her dog Biscuit', 'sledging', 'marshmallows'], joke: 'Biscuit has more friends than she does', relation: 'my neighbour', from: 'The Hendersons', hood: 'snowfield', note: 'From next door, with marshmallows.' },
+];
+
+/** The first seed list, as slug and giver, so the migration only removes what it made. */
+const LEGACY_SEEDS: [string, string][] = [
+  ['ada', 'Tunde'], ['marcus', 'Lena'], ['grandma-rose', 'Ellie'], ['kemi', 'Zara'], ['theo', 'Sam'], ['priya', 'Anika'],
+  ['coach-dan', 'The Under 12s'], ['mo', 'Chidi'], ['sofia', 'Marta'], ['jun', 'Iris'], ['hannah', 'Noor'], ['luca', 'Gia'],
+  ['amara', 'Mum'], ['felix', 'Ruth'], ['nana-yaa', 'Kofi'], ['oliver', 'Bea'], ['zainab', 'Hafsa'], ['ben', 'Clara'],
+  ['ifeoma', 'Ade'], ['ruby', 'The Okafors'],
 ];
 
 const NETLIFY_BLOCKS: Blocks = {
@@ -50,9 +62,9 @@ const NETLIFY_BLOCKS: Blocks = {
 
 const GUEST_NAMES = ['Cozy Penguin', 'Jolly Elf', 'Snowy Owl', 'Merry Bear', 'Tinsel Cat', 'Sparkly Deer', 'Ginger Bot', 'Frosty Fox'];
 const GUEST_AVATARS: Avatar[] = ['penguin', 'elf', 'owl', 'bear', 'cat', 'deer', 'robot', 'ginger'];
-const GUEST_CITIES = ['Lagos', 'London', 'Toronto', 'Berlin', 'Nairobi', 'Austin', 'Accra', 'Lisbon', 'Mumbai', 'Sydney'];
+const GUEST_CITIES = ['London', 'Manchester', 'Leeds', 'Bristol', 'Edinburgh', 'York', 'Brighton', 'Cardiff', 'Norwich', 'Bath'];
 const GUEST_LINES = [
-  'Love this page!! Happy holidays {name}!!',
+  'Love this page!! Have a lovely day {name}!!',
   'Cool site!! Added you to my bookmarks :)',
   'Surfed in from the webring. {name} rocks!',
   'Merry everything, {name}! This page is so you.',
@@ -64,14 +76,38 @@ function tuneFor(hood: Hood, i: number): Tune {
   return i % 3 === 0 ? 'jingle-pop' : HOOD_META[hood].tune;
 }
 
+const DAY = 86_400_000;
+
+/**
+ * Seeds an empty store, or swaps an older seed list for the current one.
+ * Pages people made are never touched, except the two test pages for "Ada"
+ * from "Tunde" made while checking the first deploy. Returns pages made.
+ */
+export async function seedAndMigrate(store: Store, now = Date.now()): Promise<number> {
+  const version = (await store.kv.get<number>('meta/seed')) ?? (store.size > 0 ? 1 : 0);
+  if (version >= SEED_VERSION) return 0;
+  let made: number;
+  if (store.size === 0) {
+    made = await seedIfEmpty(store, now);
+  } else {
+    for (const p of store.all()) {
+      const legacy = LEGACY_SEEDS.some(([slug, from]) => p.slug === slug && p.from === from);
+      const testPage = p.name === 'Ada' && p.from === 'Tunde';
+      if (legacy || testPage || (p.seeded && p.seeded < SEED_VERSION)) await store.remove(p.slug);
+    }
+    made = await seedPages(store, now);
+  }
+  await store.kv.set('meta/seed', SEED_VERSION);
+  return made;
+}
+
 /** Creates the seed pages if the store is empty. Returns how many it made. */
 export async function seedIfEmpty(store: Store, now = Date.now()): Promise<number> {
   if (store.size > 0) return 0;
-  const DAY = 86_400_000;
   let made = 0;
 
   const netlify: Draft = {
-    brief: { name: '25M Builders', loves: ['shipping'], joke: '', relation: '', from: 'Timi', hood: 'tinsel' },
+    brief: { name: '25M Builders', loves: ['shipping'], joke: '', relation: '', from: 'Timi', hood: 'tinsel', occasion: 'christmas' },
     blocks: NETLIFY_BLOCKS,
     palette: 'disco',
     stamps: ['star', 'gift', 'tree'],
@@ -90,10 +126,16 @@ export async function seedIfEmpty(store: Store, now = Date.now()): Promise<numbe
   });
   await seedGuestbook(store, pn.slug, pn.name, now, 6);
   made++;
+  return made + (await seedPages(store, now));
+}
 
+/** The sample pages. Skips any address that is already taken. */
+async function seedPages(store: Store, now: number): Promise<number> {
+  let made = 0;
   for (let i = 0; i < SEEDS.length; i++) {
     const s = SEEDS[i];
-    const brief: Brief = { name: s.name, loves: s.loves, joke: s.joke, relation: s.relation, from: s.from, hood: s.hood };
+    const brief: Brief = { name: s.name, loves: s.loves, joke: s.joke, relation: s.relation, from: s.from, hood: s.hood, occasion: s.occasion ?? 'christmas' };
+    if (!store.free(slugify(s.name))) continue;
     const art = templateArt(brief);
     const rnd = seeded(hash(`seed|${s.name}`));
     const created = now - (5 - i * 0.22) * DAY;
@@ -113,6 +155,8 @@ export async function seedIfEmpty(store: Store, now = Date.now()): Promise<numbe
         createdAt: new Date(created).toISOString(),
         openedAt: i === 6 || i === 15 ? null : new Date(created + DAY / 3).toISOString(),
         ownerToken: i === 6 || i === 15 ? null : token(),
+        editKey: undefined,
+        seeded: SEED_VERSION,
         hits: 40 + Math.floor(rnd() * 900),
       },
     );

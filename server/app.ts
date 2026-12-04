@@ -5,15 +5,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { WebSocketServer } from 'ws';
 import { TUNES, type Tune } from '../shared/hoods.ts';
 import { neighbors } from '../shared/ring.ts';
-import { BLOCK_ORDER, type BlockKey, type BuildEvent } from '../shared/types.ts';
+import { occasionOf } from '../shared/occasions.ts';
+import { BLOCK_ORDER, type BlockKey, type BuildEvent, type Draft, type ManageView, type Page } from '../shared/types.ts';
 import { blocksSchema, briefSchema, cleanText, draftSchema } from '../shared/validate.ts';
 import { createGenerator, type Generator } from './generate.ts';
 import { createKV, type KV } from './kv.ts';
 import { createModerator, type Moderator } from './moderate.ts';
 import { Hub } from './rooms.ts';
-import { seedIfEmpty } from './seed.ts';
+import { seedAndMigrate } from './seed.ts';
 import { Store } from './store.ts';
-import { isSlug } from './util.ts';
+import { checkSlug, isSlug } from './util.ts';
 
 export interface AppOptions {
   env?: Record<string, string | undefined>;
@@ -59,7 +60,7 @@ export async function createApp(o: AppOptions = {}) {
   const store = new Store(kv, log);
   await store.load();
   if (o.seed !== false) {
-    const made = await seedIfEmpty(store);
+    const made = await seedAndMigrate(store);
     if (made) log(`seeded ${made} pages`);
   }
   const generator = o.generator ?? createGenerator({ env, log });
@@ -85,6 +86,49 @@ export async function createApp(o: AppOptions = {}) {
     res.end(JSON.stringify(body));
   };
 
+  const pageText = (d: Draft) => {
+    const b = d.blocks;
+    return [d.brief.name, d.brief.from, b.title, b.marquee, b.welcome, ...b.about, ...b.top5, ...b.coolLinks.flatMap((l) => [l.label, l.blurb]), b.guestbookPrompt, d.hiddenNote].join('\n');
+  };
+
+  const manageView = async (page: Page, role: 'maker' | 'owner'): Promise<ManageView> => {
+    const maker = role === 'maker';
+    return {
+      role,
+      slug: page.slug,
+      name: page.name,
+      from: page.from,
+      occasion: occasionOf(page.occasion),
+      neighborhood: page.neighborhood,
+      palette: page.palette,
+      stamps: page.stamps,
+      title: page.blocks.title,
+      wrapped: page.wrapped,
+      opensAt: page.opensAt,
+      createdAt: page.createdAt,
+      openedAt: page.openedAt,
+      hits: page.hits,
+      guestbook: (await store.guestbook(page.slug)).length,
+      live: hub.live()[page.slug] ?? 0,
+      giftKey: maker && page.wrapped ? page.giftKey : undefined,
+      draft:
+        maker && page.wrapped && page.brief
+          ? { brief: page.brief, blocks: page.blocks, palette: page.palette, stamps: page.stamps, tune: page.tune, hiddenNote: page.hiddenNote, opensAt: page.opensAt }
+          : undefined,
+      canEdit: maker && page.wrapped && !!page.brief,
+      canDelete: role === 'owner' || page.wrapped,
+    };
+  };
+
+  /** Finds a page and who is asking: the maker (editKey) or the owner (ownerToken). */
+  const authed = (slug: string, key: unknown) => {
+    const page = store.get(slug);
+    if (!page) throw new HttpError(404, 'No page lives at that address yet.');
+    const role = store.role(slug, typeof key === 'string' ? key : undefined);
+    if (!role) throw new HttpError(403, 'That manage link does not match this page.');
+    return { page, role };
+  };
+
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://local');
     const path = url.pathname;
@@ -96,6 +140,13 @@ export async function createApp(o: AppOptions = {}) {
 
     if (method === 'GET' && path === '/api/ring') {
       return json(res, 200, { ring: store.ring(), surfers: hub.surfers, live: hub.live() });
+    }
+
+    if (method === 'GET' && path === '/api/slug') {
+      const c = checkSlug(url.searchParams.get('name') ?? '');
+      if (c.error) return json(res, 200, { slug: c.slug, available: false, reason: c.error });
+      const available = store.free(c.slug);
+      return json(res, 200, { slug: c.slug, available, reason: available ? undefined : 'Someone already lives there.' });
     }
 
     let m = path.match(/^\/api\/pages\/([a-z0-9-]{1,24})$/);
@@ -152,13 +203,45 @@ export async function createApp(o: AppOptions = {}) {
     if (method === 'POST' && path === '/api/pages') {
       const draft = draftSchema.safeParse(await readJson(req));
       if (!draft.success) throw new HttpError(400, draft.error.issues[0]?.message ?? 'Check the page');
-      const b = draft.data.blocks;
-      const allText = [b.title, b.marquee, b.welcome, ...b.about, ...b.top5, ...b.coolLinks.flatMap((l) => [l.label, l.blurb]), b.guestbookPrompt, draft.data.hiddenNote].join('\n');
-      const verdict = await moderator.check(allText, 'page');
+      let slug: string | undefined;
+      if (draft.data.slug) {
+        const c = checkSlug(draft.data.slug);
+        if (c.error) throw new HttpError(400, c.error);
+        if (!store.free(c.slug)) throw new HttpError(409, 'Someone already lives at that address. Try another.');
+        slug = c.slug;
+      }
+      const verdict = await moderator.check(pageText(draft.data), 'page');
       if (!verdict.ok) throw new HttpError(422, verdict.reason ?? 'Some of that text did not pass the check.');
-      const page = await store.create(draft.data);
+      if (slug && !store.free(slug)) throw new HttpError(409, 'Someone already lives at that address. Try another.');
+      const page = await store.create({ ...draft.data, slug });
       log(`wrapped /~${page.slug}`);
-      return json(res, 201, { slug: page.slug, giftKey: page.giftKey });
+      return json(res, 201, { slug: page.slug, giftKey: page.giftKey, editKey: page.editKey });
+    }
+
+    m = path.match(/^\/api\/manage\/([a-z0-9-]{1,24})$/);
+    if (m && method === 'GET') {
+      const { page, role } = authed(m[1], url.searchParams.get('key'));
+      return json(res, 200, await manageView(page, role));
+    }
+    if (m && method === 'PUT') {
+      const body = (await readJson(req)) as { key?: unknown; draft?: unknown };
+      const { page, role } = authed(m[1], body.key);
+      if (role !== 'maker' || !page.wrapped) throw new HttpError(409, 'This page is already open. It belongs to them now.');
+      const draft = draftSchema.safeParse(body.draft);
+      if (!draft.success) throw new HttpError(400, draft.error.issues[0]?.message ?? 'Check the page');
+      const verdict = await moderator.check(pageText(draft.data), 'page');
+      if (!verdict.ok) throw new HttpError(422, verdict.reason ?? 'Some of that text did not pass the check.');
+      await store.update(page, draft.data);
+      log(`edited /~${page.slug}`);
+      return json(res, 200, await manageView(page, role));
+    }
+    if (m && method === 'DELETE') {
+      const { page, role } = authed(m[1], url.searchParams.get('key'));
+      if (role === 'maker' && !page.wrapped) throw new HttpError(409, 'This page is open now. Only they can take it down.');
+      await store.remove(page.slug);
+      hub.deleted(page.slug);
+      log(`deleted /~${page.slug} by ${role}`);
+      return json(res, 200, { ok: true });
     }
 
     m = path.match(/^\/api\/pages\/([a-z0-9-]{1,24})\/open$/);

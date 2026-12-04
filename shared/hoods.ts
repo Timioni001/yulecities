@@ -64,7 +64,7 @@ export const HOOD_META: Record<Hood, HoodMeta> = {
     id: 'gingerbread',
     name: 'Gingerbread Lane',
     vibe: 'food',
-    blurb: 'Fresh bakes, second helpings and the good jollof.',
+    blurb: 'Fresh bakes, second helpings and the good gravy.',
     palettes: ['icing', 'caramel', 'peppermint'],
     stamps: ['cocoa', 'gift', 'cat'],
     tune: 'jingle-pop',

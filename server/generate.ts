@@ -5,6 +5,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { ALL_PALETTES, HOOD_META, STAMPS, type Stamp } from '../shared/hoods.ts';
+import { OCCASION_META, occasionOf } from '../shared/occasions.ts';
 import type { BlockKey, Blocks, Brief, BuildEvent } from '../shared/types.ts';
 import { BLOCK_ORDER } from '../shared/types.ts';
 import { blockSchemas } from '../shared/validate.ts';
@@ -31,10 +32,12 @@ const REGEN_MS = 12_000;
 function system(brief: Brief): string {
   const meta = HOOD_META[brief.hood];
   return [
-    'You write personal homepages in the style of 1999 GeoCities, given as holiday gifts.',
+    'You write personal homepages in the style of 1999 GeoCities, given as gifts.',
+    `Occasion: ${OCCASION_META[occasionOf(brief.occasion)].label}. ${OCCASION_META[occasionOf(brief.occasion)].prompt}`,
     'Voice: warm, funny, a little cheesy, full of late 90s web charm (exclamation marks, "under construction", "sign my guestbook", ~*~ sparkles ~*~). Never mean. No real brands or celebrities. No links or URLs. No em dashes.',
     `Neighborhood: ${meta.name} (${meta.vibe}). ${meta.blurb}`,
     'Write in the third person about the recipient, as if their page is introducing them, with the giver mentioned once.',
+    'The relationship line says who the recipient is to the giver. "Emily is Jack\'s sister" means Emily is the sister. Never flip it, and never guess a gender the brief does not give: use their name or "they".',
     'Output ONLY JSON Lines: one compact JSON object per line, in exactly this order, nothing else, no code fences:',
     '{"key":"title","value":"page title, max 50 chars"}',
     '{"key":"marquee","value":"scrolling banner text, max 120 chars"}',
@@ -52,8 +55,8 @@ function userPrompt(brief: Brief): string {
     `Recipient: ${brief.name}`,
     `Things they love: ${brief.loves.join('; ')}`,
     brief.joke ? `Inside joke: ${brief.joke}` : null,
-    brief.relation ? `Relationship to the giver: ${brief.relation}` : null,
     `Giver: ${brief.from || 'a secret friend'}`,
+    brief.relation ? `Relationship: ${brief.name} is ${brief.from ? `${brief.from}'s` : 'the giver\'s'} ${brief.relation.replace(/^(my|our)\s+/i, '')}` : null,
   ]
     .filter(Boolean)
     .join('\n');

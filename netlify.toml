@@ -43,6 +43,11 @@
   to = "/index.html"
   status = 200
 
+[[redirects]]
+  from = "/console"
+  to = "/index.html"
+  status = 200
+
 # Long cache for hashed assets, fresh HTML every time.
 [[headers]]
   for = "/assets/*"

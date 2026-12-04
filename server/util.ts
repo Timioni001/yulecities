@@ -17,6 +17,22 @@ export function slugify(name: string): string {
   return s || 'friend';
 }
 
+/** Addresses nobody can claim: app routes and names that could mislead. */
+export const RESERVED_SLUGS = new Set([
+  'netlify', 'admin', 'api', 'app', 'about', 'console', 'make', 'ring', 'tour', 'help', 'support', 'login', 'www',
+  'yulecities', 'official', 'staff', 'mod', 'moderator', 'santa', 'root', 'null', 'undefined', 'test',
+]);
+
+/** Turns what someone typed into an address, or explains why it cannot be one. */
+export function checkSlug(raw: string): { slug: string; error?: string } {
+  const slug = slugify(raw.replace(/^.*\/~/, '').replace(/^~/, ''));
+  if (!/[a-z0-9]/i.test(raw)) return { slug: '', error: 'Use letters or numbers.' };
+  if (slug.length < 3) return { slug, error: 'Use at least 3 letters.' };
+  if (!isSlug(slug)) return { slug, error: 'Use letters, numbers and dashes.' };
+  if (RESERVED_SLUGS.has(slug)) return { slug, error: 'That address is reserved.' };
+  return { slug };
+}
+
 export function isSlug(s: string): boolean {
   return /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/.test(s);
 }

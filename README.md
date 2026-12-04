@@ -29,11 +29,12 @@ Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Luc
 | Route | What |
 |---|---|
 | `/` | Festive landing: live hero carousel, fresh pages, neighborhoods, the ring map, the tour |
-| `/make` | Describe, watch it build, tweak, wrap and share |
+| `/make` | Pick an occasion (Christmas, New Year, birthday, Valentine's, thank you, congrats, just because), describe them, watch it build, tweak, claim a custom `/~link` with a live availability check, wrap and share |
 | `/~slug` | A gift page: wrapped box, unwrap moment, or the live 1999 homepage |
 | `/ring` | Every page on the ring. Search, filter by neighborhood, sort by live, hits or newest |
 | `/tour` | The webring tour: auto-surfs the ring, one page every 9 seconds |
 | `/about` | How it works, what is live, safety and FAQ |
+| `/console` | Builder console: every page you made or unwrapped, live stats, gift and public links, a printable QR gift card, edit while wrapped, delete, and manage links to move a page to another device |
 
 ## Deploy to Netlify
 

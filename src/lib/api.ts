@@ -1,6 +1,6 @@
 // The HTTP side of the server. Builds stream over server-sent events.
 import type { Tune } from '../../shared/hoods.ts';
-import type { BlockKey, Blocks, Brief, BuildEvent, Draft, PageView, RingEntry } from '../../shared/types.ts';
+import type { BlockKey, Blocks, Brief, BuildEvent, Draft, ManageView, PageView, RingEntry } from '../../shared/types.ts';
 import { copy } from './copy.ts';
 
 export class ApiError extends Error {
@@ -16,7 +16,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
-  } catch {
+  } catch (err) {
+    if (init?.signal?.aborted) throw err;
     throw new ApiError(0, copy.errors.network);
   }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -37,7 +38,11 @@ export const api = {
   ring: () => call<{ ring: RingEntry[]; surfers: number; live: Record<string, number> }>('/api/ring'),
   page: (slug: string, token?: string | null) => call<PageResponse>(`/api/pages/${slug}${token ? `?token=${encodeURIComponent(token)}` : ''}`),
   regen: (brief: Brief, key: BlockKey, blocks: Blocks) => post<{ value: Blocks[BlockKey] }>('/api/regen', { brief, key, blocks }),
-  wrap: (draft: Draft) => post<{ slug: string; giftKey: string }>('/api/pages', draft),
+  wrap: (draft: Draft) => post<{ slug: string; giftKey: string; editKey: string }>('/api/pages', draft),
+  slug: (name: string, signal?: AbortSignal) => call<{ slug: string; available: boolean; reason?: string }>(`/api/slug?name=${encodeURIComponent(name)}`, { signal }),
+  manage: (slug: string, key: string) => call<ManageView>(`/api/manage/${slug}?key=${encodeURIComponent(key)}`),
+  saveEdit: (slug: string, key: string, draft: Draft) => call<ManageView>(`/api/manage/${slug}`, { method: 'PUT', body: JSON.stringify({ key, draft }) }),
+  remove: (slug: string, key: string) => call<{ ok: true }>(`/api/manage/${slug}?key=${encodeURIComponent(key)}`, { method: 'DELETE' }),
   open: (slug: string, key: string) => post<{ ownerToken: string; hiddenNote: string; page: PageView }>(`/api/pages/${slug}/open`, { key }),
   tune: (slug: string, token: string, tune: Tune) => post<{ tune: Tune }>(`/api/pages/${slug}/tune`, { token, tune }),
 

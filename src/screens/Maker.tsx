@@ -1,16 +1,18 @@
-import { ArrowLeft, ArrowRight, Check, Copy, Gift, Pause, Play, Plus, Share2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Gift, LayoutGrid, Link2, Loader2, Pause, Play, Plus, QrCode, Share2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { HOOD_META, HOODS, STAMPS, TUNE_NAMES, TUNES, type Hood, type Stamp, type Tune } from '../../shared/hoods.ts';
-import type { BlockKey, Blocks, Brief } from '../../shared/types.ts';
+import { OCCASION_META, OCCASIONS, occasionOf, type Occasion } from '../../shared/occasions.ts';
+import type { BlockKey, Blocks, Brief, Draft } from '../../shared/types.ts';
 import { BrowserFrame } from '../components/BrowserFrame.tsx';
+import { GiftCardSheet } from '../components/GiftCard.tsx';
 import { TopBar } from '../components/Shell.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import { celebrate } from '../lib/confetti.ts';
 import { copy } from '../lib/copy.ts';
-import { rememberGift } from '../lib/identity.ts';
+import { addMine, EDIT_HANDOFF, manageLink, rememberGift } from '../lib/identity.ts';
 import { room } from '../lib/net.ts';
 import { absolute, navigate, pageUrl } from '../lib/router.ts';
 import { cn } from '../lib/utils.ts';
@@ -32,16 +34,63 @@ interface State {
   hiddenNote: string;
   opensAt: string;
   source: 'ai' | 'template' | null;
-  result: { slug: string; giftKey: string } | null;
+  result: { slug: string; giftKey: string; editKey?: string } | null;
+  /** The custom address the giver typed. Empty means pick one from the name. */
+  slugWanted: string;
+  /** Set when the console sent a wrapped page here to edit. */
+  editing: { slug: string; key: string } | null;
+}
+
+/** A datetime-local value for an ISO time, in the browser's zone. */
+function localInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Takes the page the console handed over for editing, once. */
+function fromHandoff(): State | null {
+  try {
+    const raw = sessionStorage.getItem(EDIT_HANDOFF);
+    if (!raw) return null;
+    sessionStorage.removeItem(EDIT_HANDOFF);
+    const h = JSON.parse(raw) as { slug: string; key: string; draft: Draft };
+    const d = h.draft;
+    return {
+      step: 'build',
+      brief: { ...d.brief, occasion: occasionOf(d.brief.occasion) },
+      blocks: d.blocks,
+      palette: d.palette,
+      stamps: d.stamps,
+      tune: d.tune,
+      hiddenNote: d.hiddenNote,
+      opensAt: localInput(d.opensAt),
+      source: 'ai',
+      result: null,
+      slugWanted: h.slug,
+      editing: { slug: h.slug, key: h.key },
+    };
+  } catch {
+    return null;
+  }
 }
 
 const SAVE_KEY = 'yc:maker';
 
 function initial(): State {
-  const hoodParam = new URLSearchParams(location.search).get('hood') as Hood | null;
+  const handoff = fromHandoff();
+  if (handoff) return handoff;
+  const params = new URLSearchParams(location.search);
+  const hoodParam = params.get('hood') as Hood | null;
   const hood = hoodParam && HOODS.includes(hoodParam) ? hoodParam : 'fireplace';
+  const occasion = occasionOf(params.get('occasion'));
   try {
     const saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) ?? 'null') as State | null;
+    if (saved) {
+      saved.slugWanted ??= '';
+      saved.editing ??= null;
+      saved.brief.occasion = params.get('occasion') ? occasion : occasionOf(saved.brief.occasion);
+    }
     if (saved && saved.step !== 'build') return { ...saved, brief: { ...saved.brief, hood: hoodParam ? hood : saved.brief.hood } };
     if (saved?.step === 'build' && saved.source) return saved;
   } catch {
@@ -49,7 +98,7 @@ function initial(): State {
   }
   return {
     step: 'describe',
-    brief: { name: '', loves: [], joke: '', relation: '', from: '', hood },
+    brief: { name: '', loves: [], joke: '', relation: '', from: '', hood, occasion },
     blocks: {},
     palette: HOOD_META[hood].palettes[0],
     stamps: [...HOOD_META[hood].stamps],
@@ -58,6 +107,8 @@ function initial(): State {
     opensAt: '',
     source: null,
     result: null,
+    slugWanted: '',
+    editing: null,
   };
 }
 
@@ -126,17 +177,26 @@ export function Maker() {
     if (!isComplete(s.blocks) || wrapping) return;
     setWrapping(true);
     player.stop();
+    const draft: Draft = {
+      brief: s.brief,
+      blocks: s.blocks,
+      palette: s.palette,
+      stamps: s.stamps,
+      tune: s.tune,
+      hiddenNote: s.hiddenNote,
+      opensAt: s.opensAt ? new Date(s.opensAt).toISOString() : null,
+    };
     try {
-      const res = await api.wrap({
-        brief: s.brief,
-        blocks: s.blocks,
-        palette: s.palette,
-        stamps: s.stamps,
-        tune: s.tune,
-        hiddenNote: s.hiddenNote,
-        opensAt: s.opensAt ? new Date(s.opensAt).toISOString() : null,
-      });
+      if (s.editing) {
+        const v = await api.saveEdit(s.editing.slug, s.editing.key, draft);
+        set({ step: 'done', result: { slug: v.slug, giftKey: v.giftKey ?? '', editKey: s.editing.key } });
+        toast.success(c.saved);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+      const res = await api.wrap({ ...draft, slug: s.slugWanted.trim() || undefined });
       rememberGift(res.slug, res.giftKey);
+      addMine(res.slug, res.editKey);
       set({ step: 'done', result: res });
       celebrate();
       window.scrollTo({ top: 0 });
@@ -266,6 +326,22 @@ function Describe({ brief, onChange, onSubmit }: { brief: Brief; onChange: (b: B
       <p className="mt-3 text-[17px] text-ink-2">{c.describeLede}</p>
 
       <div className="mt-10 flex flex-col gap-7">
+        <fieldset>
+          <legend className="mb-3 text-[14px] font-medium">{c.occasion}</legend>
+          <div className="flex flex-wrap gap-2">
+            {OCCASIONS.map((o) => {
+              const on = brief.occasion === o;
+              return (
+                <label key={o} className={cn('cursor-pointer select-none rounded-full px-4 py-2 text-[14px] ring-1 ring-inset transition-[background-color,color,transform] active:scale-95 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent', on ? 'bg-holly text-white ring-holly' : 'bg-bg-2 text-ink-2 ring-line hover:text-ink')}>
+                  <input type="radio" name="occasion" value={o} checked={on} onChange={() => up({ occasion: o as Occasion })} className="sr-only" />
+                  {OCCASION_META[o].label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[13px] text-ink-3">{c.occasionHint}</p>
+        </fieldset>
+
         <Field label={c.name} htmlFor="f-name">
           <input id="f-name" className={cn(inputCls, errName && 'border-[#ea3943]')} value={brief.name} maxLength={24} placeholder={c.namePh} autoComplete="off" onChange={(e) => up({ name: e.target.value })} aria-invalid={errName || undefined} />
           {errName ? <span className="text-[13px] text-[#ff8a8f]">{c.errors.name}</span> : null}
@@ -396,19 +472,20 @@ function Build({
       <div className="min-w-0">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <span className={cn('tag', !done && 'tag-live')}>{done ? c.tweakTitle : `${c.building} ${count}/7`}</span>
-            <p className="mt-1.5 text-[14px] text-ink-2">{done ? c.tweakLede : c.buildingSub}</p>
+            <span className={cn('tag', !done && 'tag-live')}>{s.editing ? c.editingTag : done ? c.tweakTitle : `${c.building} ${count}/7`}</span>
+            <p className="mt-1.5 text-[14px] text-ink-2">{s.editing ? c.editingLede : done ? c.tweakLede : c.buildingSub}</p>
           </div>
           <Button size="sm" variant="ghost" onClick={onBack}>
             <ArrowLeft />
             {c.back}
           </Button>
         </div>
-        <BrowserFrame address={`yulecities / ~${s.brief.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'friend'}`} bodyClassName="lg:max-h-[calc(100dvh-170px)] lg:overflow-y-auto">
+        <BrowserFrame address={`yulecities / ~${previewSlug(s.slugWanted || s.brief.name)}`} bodyClassName="lg:max-h-[calc(100dvh-170px)] lg:overflow-y-auto">
           <RetroPage
             name={s.brief.name}
             from={s.brief.from}
             hood={s.brief.hood}
+            occasion={s.brief.occasion}
             palette={s.palette}
             stamps={s.stamps}
             tune={s.tune}
@@ -494,6 +571,8 @@ function Build({
           <textarea id="f-note" className={cn(inputCls, 'h-auto min-h-24 py-3 leading-snug')} rows={3} maxLength={400} value={s.hiddenNote} placeholder={c.notePh} onChange={(e) => set({ hiddenNote: e.target.value })} />
         </Field>
 
+        {s.editing ? null : <AddressField value={s.slugWanted} name={s.brief.name} onChange={(slugWanted) => set({ slugWanted })} />}
+
         <Field label={c.opensAt} hint={c.opensAtHint} htmlFor="f-open">
           <input id="f-open" type="datetime-local" className={cn(inputCls, '[color-scheme:dark]')} value={s.opensAt} onChange={(e) => set({ opensAt: e.target.value })} />
         </Field>
@@ -502,11 +581,92 @@ function Build({
           <div className="flex gap-2">
             <Button variant="primary" size="lg" className="w-full" onClick={onWrap} disabled={!done || wrapping || !isComplete(s.blocks)}>
               <Gift />
-              {wrapping ? c.wrapping : c.wrap}
+              {s.editing ? (wrapping ? c.saving : c.save) : wrapping ? c.wrapping : c.wrap}
             </Button>
           </div>
         </div>
       </aside>
+    </div>
+  );
+}
+
+/** Mirrors the server's slugify, for the address preview only. */
+function previewSlug(raw: string): string {
+  return (
+    raw
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 20)
+      .replace(/-+$/g, '') || 'friend'
+  );
+}
+
+type SlugCheck = { state: 'idle' } | { state: 'checking' } | { state: 'ok'; slug: string } | { state: 'bad'; slug: string; reason: string };
+
+/** The custom link, checked with the server as they type. */
+function AddressField({ value, name, onChange }: { value: string; name: string; onChange: (v: string) => void }) {
+  const [check, setCheck] = useState<SlugCheck>({ state: 'idle' });
+  useEffect(() => {
+    if (!value.trim()) return setCheck({ state: 'idle' });
+    setCheck({ state: 'checking' });
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      api
+        .slug(value, ctrl.signal)
+        .then((r) => setCheck(r.available ? { state: 'ok', slug: r.slug } : { state: 'bad', slug: r.slug, reason: r.reason ?? '' }))
+        .catch(() => !ctrl.signal.aborted && setCheck({ state: 'idle' }));
+    }, 280);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [value]);
+
+  const status =
+    check.state === 'checking' ? (
+      <span className="flex items-center gap-1.5 text-ink-3">
+        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+        {c.addressChecking}
+      </span>
+    ) : check.state === 'ok' ? (
+      <span className="flex items-center gap-1.5 text-[#7fe0b0]">
+        <Check className="size-3.5" aria-hidden="true" />
+        {c.addressFree}
+      </span>
+    ) : check.state === 'bad' ? (
+      <span className="text-[#ff8a8f]">{check.reason}</span>
+    ) : (
+      <span className="text-ink-3">{c.addressAuto}</span>
+    );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor="f-slug" className="text-[14px] font-medium text-ink">
+        {c.address}
+      </label>
+      <div className={cn('flex h-12 items-center rounded-[14px] border bg-bg-2 pl-3 transition-[border-color,box-shadow] focus-within:shadow-[0_0_0_4px_rgb(246_185_79/0.12)]', check.state === 'bad' ? 'border-[#ea3943]' : check.state === 'ok' ? 'border-[#16c784]/60' : 'border-line focus-within:border-line-2')}>
+        <Link2 className="mr-2 size-4 shrink-0 text-ink-3" aria-hidden="true" />
+        <span className="shrink-0 font-mono text-[13px] text-ink-3">/~</span>
+        <input
+          id="f-slug"
+          className="h-full min-w-0 flex-1 bg-transparent pr-3 font-mono text-[15px] text-ink outline-none placeholder:text-ink-3"
+          value={value}
+          maxLength={24}
+          placeholder={previewSlug(name) === 'friend' ? c.addressPh : previewSlug(name)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(e) => onChange(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+          aria-describedby="f-slug-status"
+        />
+      </div>
+      <span id="f-slug-status" className="text-[13px]" aria-live="polite">
+        {status}
+      </span>
+      <span className="text-[12px] text-ink-3">{c.addressHint}</span>
     </div>
   );
 }
@@ -542,10 +702,12 @@ function CopyRow({ label, value, strong }: { label: string; value: string; stron
 }
 
 function Done({ s, onReset }: { s: State; onReset: () => void }) {
+  const [cardOpen, setCardOpen] = useState(false);
   if (!s.result) return null;
   const gift = absolute(`${pageUrl(s.result.slug)}?gift=${s.result.giftKey}`);
   const pub = absolute(pageUrl(s.result.slug));
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  const manage = s.result.editKey ? manageLink(s.result.slug, s.result.editKey) : null;
   return (
     <div className="mx-auto max-w-2xl px-5 pb-20 pt-10 sm:pt-16">
       <div className={`y2k hood-${s.brief.hood} mb-8 flex h-40 items-center justify-center gap-4 rounded-[26px]`} style={paletteStyle(s.palette, s.brief.hood)}>
@@ -556,11 +718,17 @@ function Done({ s, onReset }: { s: State; onReset: () => void }) {
         ))}
       </div>
       <span className="tag">{c.doneTag}</span>
-      <h1 className="h2 mt-4 text-[38px] sm:text-[52px]">{c.doneTitle(s.brief.name)}</h1>
+      <h1 className="h2 mt-4 text-[38px] sm:text-[52px]">{s.editing ? c.savedTitle(s.brief.name) : c.doneTitle(s.brief.name)}</h1>
       <p className="mt-3 text-[17px] text-ink-2">{c.doneLede}</p>
       <div className="mt-8 flex flex-col gap-5">
         <CopyRow label={c.giftLink} value={gift} strong />
         <CopyRow label={c.publicLink} value={pub} />
+        {manage ? (
+          <div className="flex flex-col gap-1">
+            <CopyRow label={c.manageLink} value={manage} />
+            <span className="text-[13px] text-ink-3">{c.manageHint}</span>
+          </div>
+        ) : null}
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
         {canShare ? (
@@ -573,7 +741,15 @@ function Done({ s, onReset }: { s: State; onReset: () => void }) {
             {c.share}
           </Button>
         ) : null}
-        <Button size="lg" onClick={() => navigate(pageUrl(s.result!.slug))}>
+        <Button size="lg" onClick={() => setCardOpen(true)}>
+          <QrCode />
+          {c.giftCard}
+        </Button>
+        <Button size="lg" onClick={() => navigate('/console')}>
+          <LayoutGrid />
+          {c.console}
+        </Button>
+        <Button size="lg" variant="ghost" onClick={() => navigate(pageUrl(s.result!.slug))}>
           {c.view}
           <ArrowRight />
         </Button>
@@ -581,6 +757,11 @@ function Done({ s, onReset }: { s: State; onReset: () => void }) {
           {c.startOver}
         </Button>
       </div>
+      <GiftCardSheet
+        open={cardOpen}
+        onOpenChange={setCardOpen}
+        info={cardOpen ? { slug: s.result.slug, name: s.brief.name, from: s.brief.from, palette: s.palette, occasion: s.brief.occasion, url: gift } : null}
+      />
     </div>
   );
 }
