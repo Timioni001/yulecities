@@ -24,7 +24,7 @@ const SEED_WISHES: Record<string, { wishes: string[]; claimed: number[] }> = {
 };
 
 /** Bump when the seed list changes. Older seed pages are swapped out on boot. */
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 
 export const SEEDS: Seed[] = [
   { name: 'Emily', loves: ['houseplants', 'mince pies', 'crime podcasts'], joke: 'always 15 minutes late, even to her own party', relation: 'my sister', from: 'Jack', hood: 'gingerbread', note: 'For the girl who keeps 40 plants alive and still forgets her keys.' },
@@ -113,10 +113,35 @@ export async function seedAndMigrate(store: Store, now = Date.now()): Promise<nu
       if (legacy || testPage) await store.remove(p.slug);
     }
   }
+  if (version < 5) await removeQaLeftovers(store);
   const made = await seedPages(store, now);
   await seedWishes(store, now);
   await store.kv.set('meta/seed', SEED_VERSION);
   return made;
+}
+
+/**
+ * A browser test on Dec 4 stopped before it could clean up after itself. It
+ * left two pages titled "Isla's Jazz Corner" (from "Henry", at isla-390-N or
+ * isla-1440-N) and claims by "Amy" on sample pages. The match is exact, so
+ * nothing anyone else made is touched.
+ */
+async function removeQaLeftovers(store: Store): Promise<void> {
+  for (const p of store.all()) {
+    if (/^isla-(390|1440)-\d{1,3}$/.test(p.slug) && p.name === 'Isla' && p.from === 'Henry' && p.blocks.title === "Isla's Jazz Corner") {
+      await store.remove(p.slug);
+      continue;
+    }
+    if (!p.seeded || !p.wishlist) continue;
+    let changed = false;
+    for (const w of p.wishlist) {
+      if (w.claim && w.claim.name === 'Amy' && !w.claim.clientId.startsWith('seed-')) {
+        w.claim = null;
+        changed = true;
+      }
+    }
+    if (changed) await store.save(p);
+  }
 }
 
 /** Christmas morning, this year or next. */

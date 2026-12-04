@@ -311,7 +311,7 @@ export class Hub {
         if (list.length >= WISH_MAX) return this.wished(c, false, `That is ${WISH_MAX} wishes already. Remove one first.`);
         const text = cleanText(msg.text, WISH_TEXT_MAX);
         if (text.length < 2) return this.wished(c, false, 'Write a little more.');
-        const verdict = await this.moderator.check(text, 'guestbook');
+        const verdict = await this.moderator.check(text, 'wish');
         if (!verdict.ok) return this.wished(c, false, verdict.reason ?? 'That wish did not pass the check.');
         const wish: Wish = { id: token(6), text, createdAt: new Date(t).toISOString(), claim: null };
         list.push(wish);

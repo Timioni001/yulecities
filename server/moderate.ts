@@ -11,8 +11,11 @@ export interface Verdict {
   reason?: string;
 }
 
+/** What is being checked. Wishes are gift ideas, so naming products or tickets is normal there. */
+export type Kind = 'guestbook' | 'page' | 'wish';
+
 export interface Moderator {
-  check(text: string, kind: 'guestbook' | 'page'): Promise<Verdict>;
+  check(text: string, kind: Kind): Promise<Verdict>;
 }
 
 const AI_MS = 3_000;
@@ -33,12 +36,14 @@ const BLOCK = [
 ];
 const LINKS = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|xyz|ru|ly|gg|me)\b)/i;
 
-export function localCheck(text: string, kind: 'guestbook' | 'page'): Verdict {
+export function localCheck(text: string, kind: Kind): Verdict {
   if (BLOCK.some((r) => r.test(text))) return { ok: false, reason: 'Keep it friendly. That one did not get past the elves.' };
-  if (kind === 'guestbook' && LINKS.test(text)) return { ok: false, reason: 'No links in the guestbook, please.' };
+  if (kind !== 'page' && LINKS.test(text)) return { ok: false, reason: kind === 'wish' ? 'No links in wishes, just describe it.' : 'No links in the guestbook, please.' };
   if (/(.)\1{11,}/.test(text)) return { ok: false, reason: 'That looks like keyboard mashing.' };
   return { ok: true };
 }
+
+const LABEL: Record<Kind, string> = { guestbook: 'Guestbook entry', page: 'Page text', wish: 'Wishlist item' };
 
 const verdictSchema = z.object({ ok: z.boolean(), reason: z.string() });
 
@@ -57,8 +62,8 @@ export function createModerator(env: Record<string, string | undefined>, log: (m
             model,
             max_tokens: 120,
             system:
-              'You moderate a friendly holiday guestbook and gift pages. Reject harassment, hate, sexual content, threats, doxxing (addresses, phone numbers), spam or ads. Allow teasing between friends, jokes and mild cheek. Reply with ok and a short, kind reason (under 12 words) when rejecting.',
-            messages: [{ role: 'user', content: `${kind === 'guestbook' ? 'Guestbook entry' : 'Page text'}:\n${text}` }],
+              'You moderate a friendly holiday guestbook, gift pages and wishlists. Reject harassment, hate, sexual content, threats, doxxing (addresses, phone numbers), spam or ads. Allow teasing between friends, jokes and mild cheek. Wishlist items are gift ideas: naming products, brands, shops, tickets, gift cards or prices is normal, not an ad. Reply with ok and a short, kind reason (under 12 words) when rejecting.',
+            messages: [{ role: 'user', content: `${LABEL[kind]}:\n${text}` }],
             output_config: { format: zodOutputFormat(verdictSchema) },
           },
           { timeout: AI_MS },

@@ -264,6 +264,29 @@ describe('yulecities server', () => {
     await next.shutdown();
   });
 
+  it('removes only the exact QA leftovers from Dec 4', async () => {
+    const kv3 = new MemoryKV();
+    const first = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: kv3 });
+    const isla = (title: string): Draft => ({
+      brief: { name: 'Isla', loves: ['jazz'], joke: '', relation: '', from: 'Henry', hood: 'aurora', occasion: 'christmas' },
+      blocks: { title, marquee: 'm', welcome: 'w', about: ['a'], top5: ['t'], coolLinks: [{ label: 'l', blurb: 'b' }], guestbookPrompt: 'g' },
+      palette: 'borealis', stamps: [], tune: 'aurora', hiddenNote: '', opensAt: null,
+    });
+    await first.store.create(isla("Isla's Jazz Corner"), { slug: 'isla-390-928', wrapped: false });
+    await first.store.create(isla('A real page for Isla'), { slug: 'isla-1440-12', wrapped: false });
+    const emily = first.store.get('emily')!;
+    const open = emily.wishlist!.find((w) => !w.claim)!;
+    open.claim = { clientId: 'abc123', name: 'Amy', avatar: 'owl', at: new Date().toISOString() };
+    await first.store.save(emily);
+    await first.shutdown();
+    await kv3.set('meta/seed', 4);
+    const next = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: kv3 });
+    expect(next.store.get('isla-390-928')).toBeUndefined();
+    expect(next.store.get('isla-1440-12')).toBeDefined();
+    expect(next.store.get('emily')!.wishlist!.filter((w) => w.claim).length).toBe(2);
+    await next.shutdown();
+  });
+
   it('rejects bad input and moderates pages', async () => {
     expect((await fetch(`${base}/api/build`, { method: 'POST', body: JSON.stringify({ name: '' }) })).status).toBe(400);
     expect((await fetch(`${base}/api/pages/nobody`)).status).toBe(404);
