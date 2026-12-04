@@ -1,0 +1,10 @@
+{
+  "name": "YuleCities",
+  "short_name": "YuleCities",
+  "description": "Gift someone a 1999 style homepage. Every page joins one holiday webring.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0d",
+  "theme_color": "#c4161c",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

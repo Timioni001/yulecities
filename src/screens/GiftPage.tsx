@@ -12,6 +12,7 @@ import { WhosHere } from '../components/live/WhosHere.tsx';
 import { Logo } from '../components/Shell.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { api, ApiError, type PageResponse } from '../lib/api.ts';
+import { celebrate } from '../lib/confetti.ts';
 import { copy } from '../lib/copy.ts';
 import { countdown, useNow, useReducedMotion } from '../lib/hooks.ts';
 import { ownerToken, saveOwnerToken } from '../lib/identity.ts';
@@ -109,6 +110,7 @@ export function GiftPage({ slug, gift }: { slug: string; gift: string | null }) 
       await load();
       room.refresh();
       setPhase(o.hiddenNote ? 'note' : 'reveal');
+      if (!o.hiddenNote) celebrate();
       // Drop the key from the address bar now that it is opened.
       history.replaceState(null, '', pageUrl(slug));
     } catch (err) {
@@ -131,7 +133,10 @@ export function GiftPage({ slug, gift }: { slug: string; gift: string | null }) 
   return (
     <>
       <OpenPage page={page} ring={data.ring} owner={data.owner} hits={liveHits} reveal={phase === 'reveal'} onTune={(t) => setData({ ...data, page: { ...page, tune: t } })} />
-      <AnimatePresence>{phase === 'note' ? <NoteDialog from={page.from} note={note} palette={page.palette} onClose={() => setPhase('reveal')} /> : null}</AnimatePresence>
+      <AnimatePresence>{phase === 'note' ? <NoteDialog from={page.from} note={note} palette={page.palette} onClose={() => {
+              setPhase('reveal');
+              celebrate();
+            }} /> : null}</AnimatePresence>
     </>
   );
 }

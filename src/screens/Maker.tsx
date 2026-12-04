@@ -8,6 +8,7 @@ import { BrowserFrame } from '../components/BrowserFrame.tsx';
 import { TopBar } from '../components/Shell.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { api, ApiError } from '../lib/api.ts';
+import { celebrate } from '../lib/confetti.ts';
 import { copy } from '../lib/copy.ts';
 import { rememberGift } from '../lib/identity.ts';
 import { room } from '../lib/net.ts';
@@ -137,6 +138,7 @@ export function Maker() {
       });
       rememberGift(res.slug, res.giftKey);
       set({ step: 'done', result: res });
+      celebrate();
       window.scrollTo({ top: 0 });
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : copy.errors.network);
@@ -160,6 +162,7 @@ export function Maker() {
   return (
     <div className="min-h-dvh">
       <TopBar
+        minimal
         right={
           <ol className="flex items-center gap-1.5" aria-label="Steps">
             {c.steps.map((label, i) => (

@@ -12,6 +12,10 @@ Built for Netlify Unwrapped, Week 1 (Games, primitive: Netlify Server).
 - **Wrap and unwrap.** Strangers see an Under Construction box. Only the gift link opens it, optionally not before a date. The recipient becomes the owner: their name in the room, their own guestbook entries, the tune.
 - **Extras.** Snowballs between visitors, shared cursor sparkles, and a home page wreath map whose lights twinkle with live traffic.
 
+## Built with
+
+Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Lucide, canvas-confetti, Zod, ws and the Anthropic SDK through Netlify AI Gateway. Fonts: Outfit, Geist, Pacifico, VT323 and Comic Neue via Fontsource. No images: every sprite, tree and tile is drawn in code.
+
 ## Safety
 
 - Gift contents never leave the server while wrapped. The gift key and owner token never leave it at all.
@@ -19,6 +23,26 @@ Built for Netlify Unwrapped, Week 1 (Games, primitive: Netlify Server).
 - Page text and guestbook entries pass a moderation check (AI with a local fallback).
 - Fictional, original art only: every sprite, stamp, tile and badge is drawn in code. Chiptunes are our own loops in WebAudio, and never autoplay.
 - `prefers-reduced-motion` stops marquees, shaking, sparkles, snowballs and confetti.
+
+## Pages
+
+| Route | What |
+|---|---|
+| `/` | Festive landing: live hero carousel, fresh pages, neighborhoods, the ring map, the tour |
+| `/make` | Describe, watch it build, tweak, wrap and share |
+| `/~slug` | A gift page: wrapped box, unwrap moment, or the live 1999 homepage |
+| `/ring` | Every page on the ring. Search, filter by neighborhood, sort by live, hits or newest |
+| `/tour` | The webring tour: auto-surfs the ring, one page every 9 seconds |
+| `/about` | How it works, what is live, safety and FAQ |
+
+## Deploy to Netlify
+
+1. Push this repo to GitHub, then in Netlify choose **Add new site, Import an existing project** and pick it. Everything else is in `netlify.toml` (build `npm run build`, publish `dist`, Node 24).
+2. Deploy. Netlify Server picks up `netlify/server/index.ts` and routes `/api/*` and `/ws` to it. Netlify Blobs needs no setup.
+3. Optional: set `VITE_X_HANDLE` for the footer credit, and `YULE_MODEL` if you want a different model. AI Gateway credentials arrive automatically once the site has a production deploy. Until then, pages are written by the house templates.
+4. Open `/api/health` on your site. It shows the page count, live surfers, whether AI is on and which storage is in use.
+
+CI runs `npm run check` on every push (`.github/workflows/check.yml`).
 
 ## Run it
 
@@ -29,7 +53,7 @@ YULE_DISABLE_AI=1 npm run dev   # templates only, no network
 npm run check        # lint, typecheck, tests, build
 ```
 
-Environment:
+Copy `.env.example` to `.env` for local settings. Environment:
 
 | Variable | What |
 |---|---|
@@ -44,4 +68,4 @@ On Netlify, the AI Gateway credentials are injected automatically after the firs
 - `netlify/server/index.ts`: the Netlify Server entry (HTTP, SSE and WebSocket)
 - `server/`: app routes, live rooms, store, generator, moderation, seed pages
 - `shared/`: types, neighborhoods, ring order and validation used by both sides
-- `src/`: the Vite and React app. `src/retro` holds the 1999 templates, pixel art, palettes and sound
+- `src/`: the Vite and React app. `src/screens` has one file per page, `src/retro` holds the 1999 templates, pixel art, palettes and sound, `src/components/festive` the tree, pines and snowfall

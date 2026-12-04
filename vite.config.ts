@@ -13,5 +13,6 @@ export default defineConfig({
       '/ws': { target: `ws://localhost:${serverPort}`, ws: true },
     },
   },
-  build: { outDir: 'dist', sourcemap: true },
+  // React, React DOM and Motion are most of the first load (about 190 KB gzipped).
+  build: { outDir: 'dist', sourcemap: true, chunkSizeWarningLimit: 700 },
 });

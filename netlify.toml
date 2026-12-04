@@ -27,3 +27,31 @@
   from = "/make"
   to = "/index.html"
   status = 200
+
+[[redirects]]
+  from = "/ring"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/tour"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/about"
+  to = "/index.html"
+  status = 200
+
+# Long cache for hashed assets, fresh HTML every time.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

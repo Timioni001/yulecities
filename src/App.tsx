@@ -1,14 +1,39 @@
+import { lazy, Suspense } from 'react';
 import { Toaster } from 'sonner';
 import { useRoute } from './lib/router.ts';
-import { GiftPage } from './screens/GiftPage.tsx';
 import { Home } from './screens/Home.tsx';
-import { Maker } from './screens/Maker.tsx';
+
+// Home loads first; every other screen is its own chunk.
+const Maker = lazy(() => import('./screens/Maker.tsx').then((m) => ({ default: m.Maker })));
+const GiftPage = lazy(() => import('./screens/GiftPage.tsx').then((m) => ({ default: m.GiftPage })));
+const Ring = lazy(() => import('./screens/Ring.tsx').then((m) => ({ default: m.Ring })));
+const Tour = lazy(() => import('./screens/Tour.tsx').then((m) => ({ default: m.Tour })));
+const About = lazy(() => import('./screens/About.tsx').then((m) => ({ default: m.About })));
+
+function Screen() {
+  const route = useRoute();
+  switch (route.name) {
+    case 'home':
+      return <Home />;
+    case 'make':
+      return <Maker />;
+    case 'ring':
+      return <Ring />;
+    case 'tour':
+      return <Tour />;
+    case 'about':
+      return <About />;
+    case 'page':
+      return <GiftPage key={route.slug} slug={route.slug} gift={route.gift} />;
+  }
+}
 
 export function App() {
-  const route = useRoute();
   return (
     <>
-      {route.name === 'home' ? <Home /> : route.name === 'make' ? <Maker /> : <GiftPage key={route.slug} slug={route.slug} gift={route.gift} />}
+      <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
+        <Screen />
+      </Suspense>
       <Toaster
         theme="dark"
         position="top-center"

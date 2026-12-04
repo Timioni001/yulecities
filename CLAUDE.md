@@ -12,7 +12,7 @@ Gift someone a 1999 style homepage. Live rooms on Netlify Server, one holiday we
 - No production deploys after submitting until Dec 18.
 
 ## Working on this repo
-- Two looks. The app shell is a winter night: zinc neutrals, Outfit + Geist, pill buttons, mono dot tags, one candlelight accent (`--accent`) for the main action. Gift pages are deliberately 1999 and live under `.y2k` with palettes in `src/retro/palettes.ts`.
+- Two looks. The app shell is a holiday night: zinc neutrals, Outfit + Geist, pill buttons, mono dot tags. Holly red (`--holly`) is for the main action and the festive bands, with Pacifico script for one highlighted word per heading. Gold (`--gold`) is for stars and highlights. Snowfall, pines and the tree live in `src/components/festive`. Gift pages are deliberately 1999 and live under `.y2k` with palettes in `src/retro/palettes.ts`.
 - Polish beats feature count. Mobile first at 390px, check 1440px too.
 - Honour `prefers-reduced-motion` everywhere. Tunes never autoplay.
 - All shell copy lives in `src/lib/copy.ts`. No em dashes in UI copy. Short, plain sentences.

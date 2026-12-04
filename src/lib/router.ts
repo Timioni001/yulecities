@@ -1,13 +1,22 @@
 // A tiny path router: /, /make and /~slug. Gift links add ?gift=KEY.
 import { useSyncExternalStore } from 'react';
 
-export type Route = { name: 'home' } | { name: 'make' } | { name: 'page'; slug: string; gift: string | null };
+export type Route =
+  | { name: 'home' }
+  | { name: 'make' }
+  | { name: 'ring' }
+  | { name: 'tour' }
+  | { name: 'about' }
+  | { name: 'page'; slug: string; gift: string | null };
+
+const STATIC = ['make', 'ring', 'tour', 'about'] as const;
 
 function parse(): Route {
   const { pathname, search } = window.location;
   const m = decodeURIComponent(pathname).match(/^\/~([a-z0-9-]{1,24})\/?$/);
   if (m) return { name: 'page', slug: m[1], gift: new URLSearchParams(search).get('gift') };
-  if (pathname.replace(/\/$/, '') === '/make') return { name: 'make' };
+  const top = pathname.replace(/\/$/, '').slice(1) as (typeof STATIC)[number];
+  if (STATIC.includes(top)) return { name: top };
   return { name: 'home' };
 }
 

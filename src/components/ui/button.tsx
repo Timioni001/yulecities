@@ -7,8 +7,12 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** The one main action on a screen. Candlelight. */
-        primary: 'bg-accent text-accent-ink shadow-[0_10px_40px_-14px_rgb(246_185_79/0.7)] hover:bg-[#ffc866]',
+        /** The one main action on a screen. Holly red. */
+        primary: 'bg-holly text-white shadow-[0_12px_40px_-14px_rgb(196_22_28/0.9)] hover:bg-holly-3',
+        /** The main action on a red band: snow white with holly text. */
+        snow: 'bg-white text-holly shadow-[0_12px_40px_-16px_rgb(0_0_0/0.6)] hover:bg-[#fff4f0]',
+        /** Secondary action on a red band. */
+        frost: 'bg-white/10 text-white ring-1 ring-inset ring-white/35 hover:bg-white/20',
         /** Light pill, the portfolio's default button. */
         light: 'bg-ink text-bg hover:bg-white',
         secondary: 'bg-bg-2 text-ink ring-1 ring-inset ring-line hover:ring-line-2',

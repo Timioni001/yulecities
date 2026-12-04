@@ -4,6 +4,7 @@
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/outfit";
 @import "@fontsource/vt323";
+@import "@fontsource/pacifico";
 @import "@fontsource/comic-neue/400.css";
 @import "@fontsource/comic-neue/700.css";
 
@@ -27,12 +28,18 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-live: var(--live);
+  --color-holly: var(--holly);
+  --color-holly-2: var(--holly-2);
+  --color-holly-3: var(--holly-3);
+  --color-gold: var(--gold);
+  --color-pine: var(--pine);
   --color-border: var(--line);
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --font-display: "Outfit Variable", "Geist Variable", ui-sans-serif, sans-serif;
   --font-pixel: "VT323", ui-monospace, monospace;
+  --font-script: "Pacifico", "Brush Script MT", cursive;
 
   --radius-md: 12px;
   --radius-lg: 18px;
@@ -78,6 +85,12 @@
     --accent-ink: #1a1206;
     /* Presence dots only. */
     --live: #86efac;
+    /* Holiday: cranberry bands and the main action, gold stars, pine. */
+    --holly: #c4161c;
+    --holly-2: #9e0f17;
+    --holly-3: #e53a3f;
+    --gold: #f5c451;
+    --pine: #0f3d2a;
   }
   * {
     @apply border-line;
@@ -158,6 +171,19 @@
     line-height: 1.04;
     letter-spacing: -0.035em;
     text-wrap: balance;
+  }
+  .script {
+    font-family: var(--font-script);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.1;
+  }
+  .holly-band {
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.10), transparent 60%),
+      radial-gradient(80% 60% at 50% 120%, rgb(0 0 0 / 0.35), transparent 70%),
+      var(--holly);
+    color: #fff;
   }
   .card {
     background: var(--card);
@@ -509,3 +535,18 @@
   display: inline;
 }
 .y2k .y-marquee.is-static { padding: 4px 8px; white-space: normal; }
+
+/* Festive shell motion */
+@media (prefers-reduced-motion: no-preference) {
+  .tree-twinkle { animation: tree-twinkle 1.6s ease-in-out infinite; }
+  .tree-glow { animation: tree-twinkle 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .tree-sway { animation: tree-sway 4s ease-in-out infinite; }
+}
+@keyframes tree-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@keyframes tree-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
