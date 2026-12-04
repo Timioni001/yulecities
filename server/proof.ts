@@ -50,11 +50,14 @@ export class Proof {
 
   record(type: ProofEventType, slug: string | null, extra: { n?: number; city?: string } = {}): void {
     const t = this.now();
-    const last = this.events[0];
-    if (last && last.type === type && last.slug === slug && t - Date.parse(last.at) < MERGE_MS) {
+    const i = this.events.findIndex((e) => e.type === type && e.slug === slug && t - Date.parse(e.at) < MERGE_MS);
+    if (i >= 0) {
+      const [last] = this.events.splice(i, 1);
       last.count += 1;
       last.at = new Date(t).toISOString();
       if (extra.n !== undefined) last.n = extra.n;
+      if (extra.city) last.city = extra.city;
+      this.events.unshift(last);
       return;
     }
     this.events.unshift({ id: ++this.seq, type, slug, at: new Date(t).toISOString(), count: 1, ...extra });

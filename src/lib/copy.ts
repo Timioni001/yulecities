@@ -355,7 +355,8 @@ export const copy = {
     deploy: 'Deploy',
     requestId: 'Request id',
     you: 'Netlify says you are in',
-    unknownPlace: 'somewhere it could not place',
+    unknownPlace: 'Not shared',
+    regions: { cmh: 'Ohio, US', iad: 'Virginia, US', pdx: 'Oregon, US', sfo: 'California, US', fra: 'Frankfurt', lhr: 'London', sin: 'Singapore', syd: 'Sydney', nrt: 'Tokyo', gru: 'São Paulo' } as Record<string, string>,
     local: 'local dev',
     stats: {
       sockets: 'WebSockets open',

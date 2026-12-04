@@ -108,8 +108,8 @@ export function Proof() {
             <span className="font-mono text-[12px] text-ink-3">{k.requestLede}</span>
           </div>
           <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
-            <Fact label={k.region} value={local ? k.local : (req.region ?? '...')} />
-            <Fact label={k.deploy} value={local ? k.local : `${req.deployContext ?? ''} · ${req.deployId?.slice(0, 8) ?? ''}`} />
+            <Fact label={k.region} value={local ? k.local : req.region ? `${req.region}${k.regions[req.region] ? ` · ${k.regions[req.region]}` : ''}` : '...'} />
+            <Fact label={k.deploy} value={local ? k.local : `${req.deployContext ?? ''} · ${req.deployId?.slice(0, 7) ?? ''}`} />
             <Fact label={k.requestId} value={local ? k.local : (req.requestId?.slice(0, 12) ?? '...')} />
             <Fact
               label={k.you}
@@ -236,11 +236,11 @@ export function Proof() {
 
 function Fact({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
-    <div className="bg-card px-5 py-4">
+    <div className="min-w-0 bg-card px-4 py-4 sm:px-5">
       <dt className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-3">{label}</dt>
-      <dd className="mt-1.5 flex items-center gap-1.5 truncate text-[16px] font-medium">
-        {icon}
-        <span className="truncate">{value}</span>
+      <dd className="mt-1.5 flex items-start gap-1.5 text-[15px] font-medium leading-snug sm:text-[16px]">
+        {icon ? <span className="mt-[3px] shrink-0">{icon}</span> : null}
+        <span className="min-w-0 break-words">{value}</span>
       </dd>
     </div>
   );
