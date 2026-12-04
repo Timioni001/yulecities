@@ -419,6 +419,34 @@
   padding: 4px 6px;
   width: 100%;
 }
+.y2k .y-btn-sm {
+  font-size: 12px;
+  min-height: 26px;
+  padding: 2px 8px;
+}
+.y2k .y-wish-box {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px inset #c0c0c0;
+  background: #fff;
+  color: #0a7a2f;
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 1;
+}
+.y2k .y-wish[data-claimed] .y-wish-box {
+  animation: y-tick 300ms ease-out;
+}
+@keyframes y-tick {
+  from { transform: scale(0.4); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .y2k .y-wish[data-claimed] .y-wish-box { animation: none; }
+}
 
 /* Neighborhood type */
 .y2k.hood-fireplace { --y-head-font: Georgia, "Times New Roman", serif; }

@@ -169,7 +169,7 @@ export class Store {
         hits: page.hits,
       };
     }
-    const { giftKey: _k, ownerToken: _o, editKey: _e, hiddenNote: _n, wrapped: _w, brief: _b, seeded: _s, ...rest } = page;
+    const { giftKey: _k, ownerToken: _o, editKey: _e, hiddenNote: _n, wrapped: _w, brief: _b, seeded: _s, wishlist: _wl, ...rest } = page;
     return { ...rest, wrapped: false } satisfies OpenView;
   }
 

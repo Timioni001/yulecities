@@ -1,16 +1,41 @@
 # YuleCities
 
-Gift someone a 1999 style homepage. Describe a person you love, watch their page type itself in, wrap it, and send the link. They open it live: the box shakes, the modem sings, a hidden note shows first, then the page. Every page is a live room on Netlify Server, and all pages join one holiday webring.
+**Gift someone a homepage. It comes with a wishlist only the server can keep secret.**
 
-Built for Netlify Unwrapped, Week 1 (Games, primitive: Netlify Server).
+Describe someone you love and YuleCities builds them a 1999 style homepage, live, in about 20 seconds. You wrap it and send the link. Friends gather on the wrapped box and watch it open together. Then the page becomes theirs: a guestbook, a hit counter, a tune, and a **secret wishlist** that friends claim live, so nobody buys the same present twice and nobody knows who is getting what until the reveal.
 
-## What is live
+Every page is a live room on **Netlify Server**, and every page joins one holiday webring.
 
-- **Streaming builder.** `POST /api/build` streams blocks over server-sent events as the AI Gateway writes them. The model writes structured JSON blocks, never HTML. If the model is off or slow, our template writer fills the gaps.
-- **Hit counter, who's here, guestbook.** One WebSocket per visitor (`/ws`). Hits are counted once per visitor per page every 10 minutes. Guestbook entries are moderated, then reach everyone in the room at once.
-- **Webring bar.** Prev, Random, Next and Join the ring, with a live surfer count.
-- **Wrap and unwrap.** Strangers see an Under Construction box. Only the gift link opens it, optionally not before a date. The recipient becomes the owner: their name in the room, their own guestbook entries, the tune.
-- **Extras.** Snowballs between visitors, shared cursor sparkles, and a home page wreath map whose lights twinkle with live traffic.
+Live: https://yulecities.netlify.app · Built for Netlify Unwrapped, Week 1 (Gifting or games, primitive: Netlify Server).
+
+## Why it needs a server
+
+The fun parts only work if someone neutral keeps score. In YuleCities that referee is one long-running Netlify Server process (`netlify/server/index.ts`):
+
+| Moment | What the server decides |
+|---|---|
+| The gift is wrapped | Contents, the hidden note, the gift key and the owner token never leave the server before the unwrap. Strangers get an Under Construction box. |
+| Friends wait on the box | Who is here, live, over one WebSocket each. The opener sees "3 friends are here to watch you open it". |
+| The unwrap | Only the right key opens it, and not before its date. Everyone watching sees the box shake and open at the same moment. |
+| A friend claims a wish | The first claim wins. A second claim gets "Too slow!". The owner sees that a wish is taken, never by whom, and cannot remove a claimed wish (that would give the claimer away). |
+| The reveal | At the date the owner picks (or "Reveal now"), the server tells every visitor in the room who got what, live, with confetti. |
+| Hits and the guestbook | One hit per visitor per page every 10 minutes. Guestbook entries and wishes are moderated, then reach everyone at once. |
+| The maker's console | Edit and delete are only allowed while the page is wrapped. After that the page belongs to the recipient. |
+
+## Netlify primitives used
+
+- **Netlify Server:** HTTP API, server-sent events for the streaming builder, WebSockets for every live room, the request geo context for "from London" in Who's here, and `onShutdown` to flush hit counts.
+- **Netlify Blobs:** pages, guestbooks and wishlists. The server keeps a memory cache and writes through.
+- **Netlify AI Gateway:** the page writer and the moderation check. The model writes validated JSON blocks, never HTML. A template writer fills in if the model is off or slow, so the demo never breaks.
+
+## What is in it
+
+- **Streaming builder.** Pick an occasion (Christmas, New Year, birthday, Valentine's, thank you, congrats, just because), describe them, and watch the page type itself in block by block. Tap any text to edit it, redo a section, pick colours, stamps and a tune.
+- **Custom link.** Claim `/~your-pick` with a live availability check.
+- **Wrap, watch party, unwrap.** A gift link for them, a watch party link for friends, an optional opening date, a hidden note that shows first, and a printable QR gift card.
+- **Secret wishlist.** Live claims, no doubles, hidden claimers, a timed or instant reveal.
+- **Builder console** (`/console`). Every page you made or unwrapped, with visitors, guestbook notes, wishes claimed and who is here now. Copy links, print the gift card, edit while wrapped, delete, and move a page to another device with a manage link. It cheers when your gift gets opened.
+- **The webring.** Prev, Random, Next, a searchable ring, an auto-surfing tour, snowballs between visitors and shared cursor sparkles.
 
 ## Built with
 
@@ -19,7 +44,7 @@ Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Luc
 
 ## Safety
 
-- Gift contents never leave the server while wrapped. The gift key and owner token never leave it at all.
+- Gift contents never leave the server while wrapped. The gift key and owner token never leave it at all. Wishlist claimers stay hidden from everyone, the owner included, until the reveal.
 - Pages are rendered by our own React templates from validated, length-capped plain text. No model markup or script ever reaches a page.
 - Page text and guestbook entries pass a moderation check (AI with a local fallback).
 - Fictional, original art only: every sprite, stamp, tile and badge is drawn in code. Chiptunes are our own loops in WebAudio, and never autoplay.
@@ -31,7 +56,7 @@ Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Luc
 |---|---|
 | `/` | Festive landing: live hero carousel, fresh pages, neighborhoods, the ring map, the tour |
 | `/make` | Pick an occasion (Christmas, New Year, birthday, Valentine's, thank you, congrats, just because), describe them, watch it build, tweak, claim a custom `/~link` with a live availability check, wrap and share |
-| `/~slug` | A gift page: wrapped box, unwrap moment, or the live 1999 homepage |
+| `/~slug` | A gift page: the wrapped box with its watch party, the unwrap, or the live 1999 homepage with its secret wishlist |
 | `/ring` | Every page on the ring. Search, filter by neighborhood, sort by live, hits or newest |
 | `/tour` | The webring tour: auto-surfs the ring, one page every 9 seconds |
 | `/about` | How it works, what is live, safety and FAQ |

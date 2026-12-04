@@ -3,7 +3,7 @@
 // page, the maker) still count as people surfing the ring.
 
 import { AVATARS, type Avatar } from '../shared/hoods.ts';
-import type { ClientMsg, GuestbookEntry, ServerMsg, Visitor } from '../shared/types.ts';
+import type { ClientMsg, GuestbookEntry, Page, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
 import { cleanText } from '../shared/validate.ts';
 import type { Moderator } from './moderate.ts';
 import type { Store } from './store.ts';
@@ -23,6 +23,7 @@ interface Conn {
   city?: string;
   lastSign: number;
   lastSnow: number;
+  lastWish: number;
   sparkles: number[];
 }
 
@@ -38,6 +39,9 @@ const SIGN_GAP_MS = 8_000;
 const SNOW_GAP_MS = 700;
 const SPARKLES_PER_SEC = 12;
 const RING_EVERY_MS = 2_000;
+const WISH_GAP_MS = 600;
+export const WISH_MAX = 12;
+export const WISH_TEXT_MAX = 60;
 
 export class Hub {
   private conns = new Set<Conn>();
@@ -45,6 +49,8 @@ export class Hub {
   private lastHit = new Map<string, number>();
   private ringTimer: ReturnType<typeof setInterval> | null = null;
   private ringSig = '';
+  /** Whether each room was last told its wishlist is revealed, so the reveal fires once, live. */
+  private revealSent = new Map<string, boolean>();
   private store: Store;
   private moderator: Moderator;
   private log: (m: string) => void;
@@ -58,7 +64,10 @@ export class Hub {
   }
 
   start(): void {
-    this.ringTimer = setInterval(() => this.broadcastRing(), RING_EVERY_MS);
+    this.ringTimer = setInterval(() => {
+      this.broadcastRing();
+      this.checkReveals();
+    }, RING_EVERY_MS);
     this.ringTimer.unref?.();
   }
 
@@ -78,7 +87,7 @@ export class Hub {
   }
 
   connect(sock: Sock, city?: string): { onMessage: (raw: string) => void; onClose: () => void } {
-    const conn: Conn = { sock, id: token(6), clientId: '', slug: null, visitor: null, city, lastSign: 0, lastSnow: 0, sparkles: [] };
+    const conn: Conn = { sock, id: token(6), clientId: '', slug: null, visitor: null, city, lastSign: 0, lastSnow: 0, lastWish: 0, sparkles: [] };
     this.conns.add(conn);
     return {
       onMessage: (raw) => {
@@ -140,6 +149,8 @@ export class Hub {
         return this.snowball(c, msg.to);
       case 'sparkle':
         return this.sparkle(c, msg.x, msg.y);
+      case 'wish':
+        return this.wish(c, msg);
       case 'ping':
         return this.send(c, { t: 'pong' });
     }
@@ -187,6 +198,10 @@ export class Hub {
     });
     this.toRoom(slug, { t: 'presence', joined: c.visitor }, c);
     this.toRoom(slug, { t: 'hits', hits }, c);
+    if (!page.wrapped) {
+      if (!this.revealSent.has(slug)) this.revealSent.set(slug, this.isRevealed(page));
+      this.send(c, { t: 'wishlist', list: this.wishView(page, c) });
+    }
   }
 
   private async sign(c: Conn, raw: string): Promise<void> {
@@ -241,6 +256,122 @@ export class Hub {
   /** Tells a page's room it just got unwrapped, so visitors reload it. */
   unwrapped(slug: string): void {
     this.toRoom(slug, { t: 'unwrapped' });
+    this.broadcastWishlist(slug);
+  }
+
+  // -------------------------------------------------------------------------
+  // The secret wishlist. The server is the referee: the first claim wins,
+  // and nobody, the owner included, learns who claimed what until the reveal.
+
+  private isRevealed(page: Page): boolean {
+    return !!page.revealAt && Date.parse(page.revealAt) <= this.now();
+  }
+
+  wishView(page: Page, c: Pick<Conn, 'clientId'> | null): WishlistView {
+    const revealed = this.isRevealed(page);
+    return {
+      revealAt: page.revealAt ?? null,
+      revealed,
+      wishes: (page.wishlist ?? []).map((w) => ({
+        id: w.id,
+        text: w.text,
+        claimed: !!w.claim,
+        mine: !!w.claim && !!c && w.claim.clientId === c.clientId,
+        by: revealed && w.claim ? { name: w.claim.name, avatar: w.claim.avatar } : undefined,
+      })),
+    };
+  }
+
+  /** Each visitor gets their own copy, because "mine" differs per person. */
+  broadcastWishlist(slug: string): void {
+    const page = this.store.get(slug);
+    const set = this.rooms.get(slug);
+    if (!page || page.wrapped || !set) return;
+    for (const c of set) this.send(c, { t: 'wishlist', list: this.wishView(page, c) });
+  }
+
+  private wished(c: Conn, ok: boolean, reason?: string): void {
+    this.send(c, { t: 'wished', ok, reason });
+  }
+
+  private async wish(c: Conn, msg: { t: 'wish' } & WishOp): Promise<void> {
+    if (!c.slug || !c.visitor) return this.wished(c, false, 'Open a page first.');
+    const page = this.store.get(c.slug);
+    if (!page || page.wrapped) return this.wished(c, false, 'The wishlist opens after the unwrap.');
+    const t = this.now();
+    if (t - c.lastWish < WISH_GAP_MS) return this.wished(c, false, 'One at a time!');
+    c.lastWish = t;
+    const list = (page.wishlist ??= []);
+    const owner = c.visitor.owner;
+    const find = (id: unknown) => list.find((w) => w.id === id);
+
+    switch (msg.op) {
+      case 'add': {
+        if (!owner) return this.wished(c, false, 'Only the page owner can add wishes.');
+        if (list.length >= WISH_MAX) return this.wished(c, false, `That is ${WISH_MAX} wishes already. Remove one first.`);
+        const text = cleanText(msg.text, WISH_TEXT_MAX);
+        if (text.length < 2) return this.wished(c, false, 'Write a little more.');
+        const verdict = await this.moderator.check(text, 'guestbook');
+        if (!verdict.ok) return this.wished(c, false, verdict.reason ?? 'That wish did not pass the check.');
+        const wish: Wish = { id: token(6), text, createdAt: new Date(t).toISOString(), claim: null };
+        list.push(wish);
+        break;
+      }
+      case 'remove': {
+        if (!owner) return this.wished(c, false, 'Only the page owner can remove wishes.');
+        const w = find(msg.id);
+        if (!w) return this.wished(c, false, 'That wish is already gone.');
+        // A claimed wish stays until the reveal, so the owner cannot work out who claimed it by elimination.
+        if (w.claim && !this.isRevealed(page)) return this.wished(c, false, 'Someone is already getting this one. It stays until the reveal.');
+        list.splice(list.indexOf(w), 1);
+        break;
+      }
+      case 'claim': {
+        if (owner) return this.wished(c, false, 'No peeking! You cannot claim your own wishes.');
+        const w = find(msg.id);
+        if (!w) return this.wished(c, false, 'That wish is gone.');
+        if (w.claim) return this.wished(c, false, w.claim.clientId === c.clientId ? 'You already have this one.' : 'Too slow! Someone just claimed it.');
+        w.claim = { clientId: c.clientId, name: c.visitor.name, avatar: c.visitor.avatar, at: new Date(t).toISOString() };
+        break;
+      }
+      case 'unclaim': {
+        const w = find(msg.id);
+        if (!w?.claim || w.claim.clientId !== c.clientId) return this.wished(c, false, 'That is not your claim.');
+        if (this.isRevealed(page)) return this.wished(c, false, 'The reveal already happened.');
+        w.claim = null;
+        break;
+      }
+      case 'reveal': {
+        if (!owner) return this.wished(c, false, 'Only the page owner can set the reveal.');
+        const at = msg.at === null ? null : typeof msg.at === 'string' && !Number.isNaN(Date.parse(msg.at)) ? new Date(msg.at).toISOString() : undefined;
+        if (at === undefined) return this.wished(c, false, 'Pick a date.');
+        if (this.isRevealed(page)) return this.wished(c, false, 'The reveal already happened.');
+        page.revealAt = at;
+        break;
+      }
+      default:
+        return;
+    }
+    await this.store.save(page);
+    this.wished(c, true);
+    this.broadcastWishlist(page.slug);
+    this.checkReveals();
+  }
+
+  /** Fires the reveal in any room whose reveal time just passed. */
+  private checkReveals(): void {
+    for (const slug of this.rooms.keys()) {
+      const page = this.store.get(slug);
+      if (!page || page.wrapped) continue;
+      const now = this.isRevealed(page);
+      const before = this.revealSent.get(slug);
+      this.revealSent.set(slug, now);
+      if (before === false && now) {
+        this.broadcastWishlist(slug);
+        this.toRoom(slug, { t: 'revealed' });
+      }
+    }
+    for (const slug of this.revealSent.keys()) if (!this.rooms.has(slug)) this.revealSent.delete(slug);
   }
 
   /** Tells a page's room the page is gone. */

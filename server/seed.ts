@@ -11,8 +11,20 @@ import { hash, seeded, slugify, token } from './util.ts';
 
 type Seed = Omit<Brief, 'hood' | 'occasion'> & { hood: Hood; occasion?: Occasion; note: string };
 
+/** Sample wishlists, by seed slug. The numbers are wishes a guest already claimed. */
+const SEED_WISHES: Record<string, { wishes: string[]; claimed: number[] }> = {
+  emily: { wishes: ['A trailing pothos for the bathroom', 'Fancy mince pies from the market', 'A true crime book', 'A key finder, honestly'], claimed: [1, 3] },
+  'grandma-rose': { wishes: ['A big crossword book', 'Rose bush for the garden', 'Scone cutters, the fluted kind'], claimed: [0] },
+  chloe: { wishes: ['Karaoke microphone with lights', 'The loudest Christmas jumper you can find', 'Charity shop voucher'], claimed: [0, 1] },
+  'uncle-pete': { wishes: ['A proper roasting tin', 'Box set of old Westerns', 'Gravy boat that does not drip'], claimed: [2] },
+  hannah: { wishes: ['New skate laces', 'A hot chocolate sampler', 'Spare lens caps'], claimed: [] },
+  poppy: { wishes: ['Glitter gel pens', 'Dance lessons', 'A cake shaped like a unicorn', 'Disco ball for her room'], claimed: [0, 3] },
+  ben: { wishes: ['A banneton basket for Gerald', 'Cheese knife set', 'Any cookbook with pictures'], claimed: [1] },
+  ruby: { wishes: ['A new lead for Biscuit', 'Sledge with brakes', 'Giant marshmallows'], claimed: [0] },
+};
+
 /** Bump when the seed list changes. Older seed pages are swapped out on boot. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 
 export const SEEDS: Seed[] = [
   { name: 'Emily', loves: ['houseplants', 'mince pies', 'crime podcasts'], joke: 'always 15 minutes late, even to her own party', relation: 'my sister', from: 'Jack', hood: 'gingerbread', note: 'For the girl who keeps 40 plants alive and still forgets her keys.' },
@@ -95,10 +107,39 @@ export async function seedAndMigrate(store: Store, now = Date.now()): Promise<nu
       const testPage = p.name === 'Ada' && p.from === 'Tunde';
       if (legacy || testPage || (p.seeded && p.seeded < SEED_VERSION)) await store.remove(p.slug);
     }
-    made = await seedPages(store, now);
+    if (version < 2) made = await seedPages(store, now);
+    else made = 0;
   }
+  await seedWishes(store, now);
   await store.kv.set('meta/seed', SEED_VERSION);
   return made;
+}
+
+/** Christmas morning, this year or next. */
+function nextChristmas(now: number): string {
+  const y = new Date(now).getUTCFullYear();
+  const t = Date.UTC(y, 11, 25, 9);
+  return new Date(t > now ? t : Date.UTC(y + 1, 11, 25, 9)).toISOString();
+}
+
+/** Gives opened sample pages their wishlists, once. Pages people made are never touched. */
+async function seedWishes(store: Store, now: number): Promise<void> {
+  for (const [slug, w] of Object.entries(SEED_WISHES)) {
+    const page = store.get(slug);
+    if (!page || !page.seeded || page.wrapped || page.wishlist?.length) continue;
+    const rnd = seeded(hash(`wish|${slug}`));
+    page.wishlist = w.wishes.map((text, i) => {
+      const g = Math.floor(rnd() * GUEST_NAMES.length);
+      return {
+        id: token(6),
+        text,
+        createdAt: new Date(now - (3 - i * 0.2) * DAY).toISOString(),
+        claim: w.claimed.includes(i) ? { clientId: `seed-${g}`, name: GUEST_NAMES[g], avatar: GUEST_AVATARS[g], at: new Date(now - DAY).toISOString() } : null,
+      };
+    });
+    page.revealAt = nextChristmas(now);
+    await store.save(page);
+  }
 }
 
 /** Creates the seed pages if the store is empty. Returns how many it made. */

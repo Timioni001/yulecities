@@ -62,6 +62,9 @@ export interface Page {
   ownerToken: string | null;
   /** Lets the giver manage the page from the console. */
   editKey?: string;
+  /** The recipient's wishlist. Claims stay secret until revealAt. */
+  wishlist?: Wish[];
+  revealAt?: string | null;
   pinned?: boolean;
   seeded?: number;
 }
@@ -80,7 +83,37 @@ export interface WrappedView {
   hits: number;
 }
 
-export type OpenView = Omit<Page, 'giftKey' | 'ownerToken' | 'editKey' | 'hiddenNote' | 'wrapped' | 'brief' | 'seeded'> & { wrapped: false };
+export type OpenView = Omit<Page, 'giftKey' | 'ownerToken' | 'editKey' | 'hiddenNote' | 'wrapped' | 'brief' | 'seeded' | 'wishlist'> & { wrapped: false };
+
+/** Stored wish. The claimer's device id never leaves the server. */
+export interface Wish {
+  id: string;
+  text: string;
+  createdAt: string;
+  claim: { clientId: string; name: string; avatar: Avatar; at: string } | null;
+}
+
+/** A wish as one visitor sees it. Who claimed it shows only after the reveal. */
+export interface WishView {
+  id: string;
+  text: string;
+  claimed: boolean;
+  mine: boolean;
+  by?: { name: string; avatar: Avatar };
+}
+
+export interface WishlistView {
+  wishes: WishView[];
+  revealAt: string | null;
+  revealed: boolean;
+}
+
+export type WishOp =
+  | { op: 'add'; text: string }
+  | { op: 'remove'; id: string }
+  | { op: 'claim'; id: string }
+  | { op: 'unclaim'; id: string }
+  | { op: 'reveal'; at: string | null };
 export type PageView = WrappedView | OpenView;
 
 export interface RingEntry {
@@ -113,6 +146,8 @@ export interface ManageView {
   hits: number;
   guestbook: number;
   live: number;
+  wishes: number;
+  wishesClaimed: number;
   /** Only for the maker, while the page is wrapped. */
   giftKey?: string;
   draft?: Draft;
@@ -147,6 +182,7 @@ export type ClientMsg =
   | { t: 'sign'; text: string }
   | { t: 'snowball'; to: string }
   | { t: 'sparkle'; x: number; y: number }
+  | ({ t: 'wish' } & WishOp)
   | { t: 'ping' };
 
 export type ServerMsg =
@@ -160,6 +196,9 @@ export type ServerMsg =
   | { t: 'ring'; surfers: number; live: Record<string, number> }
   | { t: 'unwrapped' }
   | { t: 'deleted' }
+  | { t: 'wishlist'; list: WishlistView }
+  | { t: 'wished'; ok: boolean; reason?: string }
+  | { t: 'revealed' }
   | { t: 'error'; message: string }
   | { t: 'pong' };
 

@@ -32,6 +32,7 @@ export interface RetroPageProps {
   updatedAt?: string;
   top?: ReactNode;
   whosHere?: ReactNode;
+  wishlist?: ReactNode;
   guestbook?: ReactNode;
   canChangeTune?: boolean;
   onTune?: (t: Tune) => void;
@@ -227,6 +228,7 @@ export function RetroPage(p: RetroPageProps) {
         <hr className="y-hr" />
 
         <div className="flex flex-col gap-3">
+          {p.wishlist}
           <TunePlayer tune={p.tune} canChange={p.canChangeTune} onChange={p.onTune} />
           {p.whosHere}
           {p.guestbook ?? (

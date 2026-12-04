@@ -14,6 +14,7 @@ import { FestiveHeading, Footer, TopBar } from '../components/Shell.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet } from '../components/ui/sheet.tsx';
 import { api, ApiError } from '../lib/api.ts';
+import { celebrate } from '../lib/confetti.ts';
 import { copy } from '../lib/copy.ts';
 import { addMine, EDIT_HANDOFF, forgetMine, manageLink, myPages, parseManage, type MyPage } from '../lib/identity.ts';
 import { room } from '../lib/net.ts';
@@ -23,7 +24,7 @@ import { paletteStyle } from '../retro/palettes.ts';
 import { StampArt } from '../retro/pixels.tsx';
 
 const k = copy.console;
-const REFRESH_MS = 15_000;
+const REFRESH_MS = 8_000;
 
 type Row = { mine: MyPage; view?: ManageView; error?: 'gone' | 'denied' | 'network' };
 
@@ -61,7 +62,22 @@ export function Console() {
       const have = bySlug.get(r.mine.slug);
       if (!have || (!have.view && r.view) || (r.view?.role === 'owner' && have.view?.role === 'maker' && !have.view.wrapped)) bySlug.set(r.mine.slug, r);
     }
-    setRows([...bySlug.values()]);
+    const rows = [...bySlug.values()];
+    // Giver ping: the first time the console sees one of your gifts opened, celebrate it.
+    for (const r of rows) {
+      const v = r.view;
+      if (!v || v.role !== 'maker' || v.wrapped) continue;
+      const seen = `yc:seen-open:${v.slug}`;
+      try {
+        if (localStorage.getItem(seen)) continue;
+        localStorage.setItem(seen, '1');
+      } catch {
+        continue;
+      }
+      toast.success(k.justOpened(v.name), { icon: '🎁', duration: 6000 });
+      celebrate();
+    }
+    setRows(rows);
   }, []);
 
   useEffect(() => {
@@ -346,6 +362,17 @@ function PageRow({ row, onCard, onEdit, onDelete, onForget }: { row: Row; onCard
               <span className="font-semibold tabular-nums text-ink">{v.guestbook}</span> {k.stats.signs.toLowerCase()}
             </dd>
           </div>
+          {v.wishes ? (
+            <div>
+              <dt className="sr-only">{copy.wish.title}</dt>
+              <dd>
+                <span className="font-semibold tabular-nums text-ink">
+                  {v.wishesClaimed}/{v.wishes}
+                </span>{' '}
+                {k.wishes}
+              </dd>
+            </div>
+          ) : null}
         </dl>
         <div className="flex flex-wrap gap-1.5">
           <Action icon={<ExternalLink />} label={k.view} onClick={() => navigate(pageUrl(v.slug))} />

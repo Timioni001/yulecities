@@ -1,4 +1,4 @@
-import { Gift, UserPlus } from 'lucide-react';
+import { Eye, Gift, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import { absolute, navigate, pageUrl } from '../lib/router.ts';
 import { paletteStyle } from '../retro/palettes.ts';
 import { StampArt } from '../retro/pixels.tsx';
 import { OccasionBanner, RetroPage } from '../retro/RetroPage.tsx';
+import { Wishlist } from '../components/live/Wishlist.tsx';
 import { playDialUp } from '../retro/sound.ts';
 import { HitCounter, UnderConstruction } from '../retro/widgets.tsx';
 
@@ -88,10 +89,22 @@ export function GiftPage({ slug, gift }: { slug: string; gift: string | null }) 
           return;
         }
         if (m.t !== 'unwrapped' || phase !== 'idle') return;
+        // Watch party: everyone on the box sees it shake, then open together.
+        if (data?.page.wrapped) {
+          toast(g.openingNow(data.page.name), { icon: '🎁' });
+          setPhase('shaking');
+          setTimeout(() => {
+            void load().then(() => {
+              setPhase('reveal');
+              celebrate();
+            });
+          }, 2200);
+          return;
+        }
         toast(g.unwrappedNow, { icon: '✨' });
         void load();
       }),
-    [load, phase],
+    [load, phase, data],
   );
 
   useEffect(() => {
@@ -197,6 +210,7 @@ function Wrapped({ page, ring, hits, canOpen, shaking, onOpen }: { page: Wrapped
             {g.wrappedFrom(page.from)}
           </p>
           <h1 className="y-title">{g.wrappedFor(page.name)}</h1>
+          <WatchParty name={page.name} canOpen={canOpen} slug={page.slug} />
           <div className="my-6">
             <GiftBox palette={page.palette} shaking={shaking} />
           </div>
@@ -228,6 +242,33 @@ function Wrapped({ page, ring, hits, canOpen, shaking, onOpen }: { page: Wrapped
         </div>
       </div>
       <Snowballs />
+    </div>
+  );
+}
+
+/** The watch party line over the box: how many friends are waiting, and a way to invite more. */
+function WatchParty({ name, canOpen, slug }: { name: string; canOpen: boolean; slug: string }) {
+  const waiting = useRoom((s) => s.visitors.length);
+  const invite = async () => {
+    const url = absolute(pageUrl(slug));
+    const text = g.watchText(name);
+    if (typeof navigator.share === 'function') await navigator.share({ title: text, text, url }).catch(() => {});
+    else {
+      await navigator.clipboard.writeText(`${text} ${url}`).catch(() => {});
+      toast.success(copy.maker.copied);
+    }
+  };
+  return (
+    <div className="mt-3 flex flex-col items-center gap-2">
+      <span className="y-panel inline-flex items-center gap-2 py-1 font-bold" aria-live="polite">
+        <Eye size={16} aria-hidden="true" />
+        {canOpen ? g.waitingForYou(waiting - 1) : g.waiting(waiting, name)}
+      </span>
+      {!canOpen ? (
+        <button type="button" className="y-btn" onClick={() => void invite()}>
+          {g.inviteWatch}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -273,6 +314,7 @@ function OpenPage({ page, ring, owner, hits, reveal, onTune }: { page: OpenView;
           updatedAt={page.openedAt ?? page.createdAt}
           top={<WebringBar slug={page.slug} ring={ring} />}
           whosHere={<WhosHere />}
+          wishlist={<Wishlist name={page.name} owner={owner} />}
           guestbook={<Guestbook prompt={page.blocks.guestbookPrompt} open />}
           canChangeTune={owner}
           onTune={changeTune}

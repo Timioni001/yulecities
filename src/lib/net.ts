@@ -1,7 +1,7 @@
 // One WebSocket for the whole app. The server is the source of truth for
 // who's here, hits and the guestbook; this store mirrors what it says.
 import { create } from 'zustand';
-import type { ClientMsg, GuestbookEntry, ServerMsg, Visitor } from '../../shared/types.ts';
+import type { ClientMsg, GuestbookEntry, ServerMsg, Visitor, WishlistView, WishOp } from '../../shared/types.ts';
 import { clientId, loadProfile, ownerToken, type Profile } from './identity.ts';
 
 interface RoomState {
@@ -14,6 +14,7 @@ interface RoomState {
   surfers: number;
   live: Record<string, number>;
   profile: Profile;
+  wishlist: WishlistView | null;
 }
 
 export const useRoom = create<RoomState>(() => ({
@@ -26,9 +27,10 @@ export const useRoom = create<RoomState>(() => ({
   surfers: 0,
   live: {},
   profile: loadProfile(),
+  wishlist: null,
 }));
 
-type Ev = Extract<ServerMsg, { t: 'snowball' | 'sparkle' | 'unwrapped' | 'deleted' | 'signed' }>;
+type Ev = Extract<ServerMsg, { t: 'snowball' | 'sparkle' | 'unwrapped' | 'deleted' | 'signed' | 'wished' | 'revealed' }>;
 const listeners = new Set<(m: Ev) => void>();
 export function onRoomEvent(fn: (m: Ev) => void): () => void {
   listeners.add(fn);
@@ -53,6 +55,12 @@ function handle(m: ServerMsg): void {
   switch (m.t) {
     case 'room':
       useRoom.setState({ you: m.you, slug: m.slug, visitors: m.visitors, hits: m.hits, guestbook: m.guestbook, surfers: m.surfers });
+      // We asked for a page and the server says it is not there: it was deleted,
+      // perhaps while this socket was reconnecting and missed the live notice.
+      if (wanted && m.slug === null) for (const fn of listeners) fn({ t: 'deleted' });
+      return;
+    case 'wishlist':
+      useRoom.setState({ wishlist: m.list });
       return;
     case 'presence':
       useRoom.setState((s) => {
@@ -76,6 +84,8 @@ function handle(m: ServerMsg): void {
     case 'unwrapped':
     case 'deleted':
     case 'signed':
+    case 'wished':
+    case 'revealed':
       for (const fn of listeners) fn(m);
       return;
   }
@@ -112,7 +122,7 @@ export const room = {
   /** Enter a page's room, or null for the home page and maker. */
   enter(slug: string | null): void {
     wanted = slug;
-    if (useRoom.getState().slug !== slug) useRoom.setState({ visitors: [], guestbook: [], hits: 0, slug: null });
+    if (useRoom.getState().slug !== slug) useRoom.setState({ visitors: [], guestbook: [], hits: 0, slug: null, wishlist: null });
     if (!ws) connect();
     else sendEnter();
   },
@@ -121,6 +131,7 @@ export const room = {
   sign: (text: string) => send({ t: 'sign', text }),
   snowball: (to: string) => send({ t: 'snowball', to }),
   sparkle: (x: number, y: number) => send({ t: 'sparkle', x, y }),
+  wish: (op: WishOp) => send({ t: 'wish', ...op }),
   setProfile(p: Profile): void {
     useRoom.setState({ profile: p });
     sendEnter();

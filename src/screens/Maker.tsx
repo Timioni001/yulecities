@@ -722,7 +722,10 @@ function Done({ s, onReset }: { s: State; onReset: () => void }) {
       <p className="mt-3 text-[17px] text-ink-2">{c.doneLede}</p>
       <div className="mt-8 flex flex-col gap-5">
         <CopyRow label={c.giftLink} value={gift} strong />
-        <CopyRow label={c.publicLink} value={pub} />
+        <div className="flex flex-col gap-1">
+          <CopyRow label={c.publicLink} value={pub} />
+          <span className="text-[13px] text-ink-3">{c.publicHint}</span>
+        </div>
         {manage ? (
           <div className="flex flex-col gap-1">
             <CopyRow label={c.manageLink} value={manage} />

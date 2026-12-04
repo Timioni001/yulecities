@@ -182,8 +182,67 @@ describe('yulecities server', () => {
     expect(next.store.get('mo')).toBeUndefined();
     expect(next.store.get('kemi')?.from).toBe('Real Friend');
     expect(next.store.get('emily')?.from).toBe('Jack');
+    expect(next.store.get('emily')?.wishlist?.length).toBe(4);
     expect(next.store.size).toBe(21);
     await next.shutdown();
+  });
+
+  it('runs the secret wishlist: live claims, no double claims, hidden until the reveal', async () => {
+    const page = await app.store.create(
+      {
+        brief: { name: 'Isla', loves: ['records'], joke: '', relation: '', from: 'Henry', hood: 'aurora', occasion: 'christmas' },
+        blocks: { title: 't', marquee: 'm', welcome: 'w', about: ['a'], top5: ['t'], coolLinks: [{ label: 'l', blurb: 'b' }], guestbookPrompt: 'g' },
+        palette: 'borealis', stamps: [], tune: 'aurora', hiddenNote: '', opensAt: null,
+      },
+      { slug: 'isla', wrapped: false, ownerToken: 'owner-isla' },
+    );
+    const owner = client();
+    const amy = client();
+    const sam = client();
+    await Promise.all([owner.open, amy.open, sam.open]);
+    owner.ws.send(JSON.stringify({ t: 'enter', slug: page.slug, name: 'x', avatar: 'cat', clientId: 'O', ownerToken: 'owner-isla' }));
+    amy.ws.send(JSON.stringify({ t: 'enter', slug: page.slug, name: 'Amy', avatar: 'owl', clientId: 'A' }));
+    sam.ws.send(JSON.stringify({ t: 'enter', slug: page.slug, name: 'Sam', avatar: 'elf', clientId: 'S' }));
+    await Promise.all([owner.until('wishlist'), amy.until('wishlist'), sam.until('wishlist')]);
+
+    // Only the owner can add wishes.
+    amy.ws.send(JSON.stringify({ t: 'wish', op: 'add', text: 'A record player' }));
+    expect((await amy.until('wished')).ok).toBe(false);
+    owner.ws.send(JSON.stringify({ t: 'wish', op: 'add', text: 'A record player' }));
+    const added = await sam.until('wishlist', (m) => m.list.wishes.length === 1);
+    const id = added.list.wishes[0].id;
+
+    // Amy claims first; Sam is too slow; the owner sees it claimed but not by whom.
+    await new Promise((r) => setTimeout(r, 650));
+    amy.ws.send(JSON.stringify({ t: 'wish', op: 'claim', id }));
+    await amy.until('wishlist', (m) => m.list.wishes[0]?.mine === true);
+    await new Promise((r) => setTimeout(r, 650));
+    sam.ws.send(JSON.stringify({ t: 'wish', op: 'claim', id }));
+    expect(await sam.until('wished', (m) => !m.ok)).toMatchObject({ reason: 'Too slow! Someone just claimed it.' });
+    const ownerView = await owner.until('wishlist', (m) => m.list.wishes[0]?.claimed === true);
+    expect(ownerView.list.wishes[0]).toMatchObject({ claimed: true, mine: false });
+    expect(ownerView.list.wishes[0].by).toBeUndefined();
+    expect(JSON.stringify(owner.msgs.filter((m) => m.t === 'wishlist'))).not.toContain('Amy');
+
+    // The owner cannot remove a claimed wish (that would give the claimer away) or claim their own.
+    await new Promise((r) => setTimeout(r, 650));
+    owner.ws.send(JSON.stringify({ t: 'wish', op: 'remove', id }));
+    expect((await owner.until('wished', (m) => !m.ok)).ok).toBe(false);
+
+    // The public page view never carries the wishlist.
+    const pub = await (await fetch(`${base}/api/pages/isla`)).json();
+    expect(JSON.stringify(pub)).not.toContain('record player');
+
+    // Reveal now: everyone learns who is getting what, live.
+    await new Promise((r) => setTimeout(r, 650));
+    owner.msgs.length = 0;
+    owner.ws.send(JSON.stringify({ t: 'wish', op: 'reveal', at: new Date(Date.now() - 1000).toISOString() }));
+    await owner.until('revealed');
+    const after = await sam.until('wishlist', (m) => m.list.revealed);
+    expect(after.list.wishes[0].by).toEqual({ name: 'Amy', avatar: 'owl' });
+    owner.ws.close();
+    amy.ws.close();
+    sam.ws.close();
   });
 
   it('rejects bad input and moderates pages', async () => {

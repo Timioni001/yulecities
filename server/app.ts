@@ -110,6 +110,8 @@ export async function createApp(o: AppOptions = {}) {
       hits: page.hits,
       guestbook: (await store.guestbook(page.slug)).length,
       live: hub.live()[page.slug] ?? 0,
+      wishes: page.wishlist?.length ?? 0,
+      wishesClaimed: page.wishlist?.filter((w) => w.claim).length ?? 0,
       giftKey: maker && page.wrapped ? page.giftKey : undefined,
       draft:
         maker && page.wrapped && page.brief

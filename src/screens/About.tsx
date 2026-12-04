@@ -56,7 +56,7 @@ export function About() {
             <motion.h2 {...reveal} className="h2 mt-4 text-[36px] sm:text-[48px]">
               {a.liveTitle}
             </motion.h2>
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {a.live.map((l, i) => (
                 <motion.div key={l.t} {...reveal} transition={{ ...reveal.transition, delay: i * 0.06 }} className="card rounded-[26px] p-6">
                   <div className="grid size-14 place-items-center rounded-[16px] bg-bg-2">{LIVE_ART[i]}</div>

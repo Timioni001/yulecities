@@ -1,6 +1,6 @@
 # YuleCities: working notes
 
-Gift someone a 1999 style homepage. Live rooms on Netlify Server, one holiday webring. Built for Netlify Unwrapped (Week 1, Games, primitive: Netlify Server). Spec: `SPEC.md`.
+Gift someone a 1999 style homepage. Live rooms on Netlify Server, one holiday webring. Built for Netlify Unwrapped (Week 1, Gifting or games, primitive: Netlify Server). Spec: `SPEC.md`.
 
 ## Hard rules
 - New code only (written on or after Dec 1). Ideas from BULL-XI are fine, its code is not.
