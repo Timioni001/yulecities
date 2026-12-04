@@ -3,23 +3,22 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils.ts';
 
 export const buttonVariants = cva(
-  'relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[transform,background-color,color,opacity,box-shadow] duration-150 ease-[var(--ease-snap)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
+  'relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[-0.01em] transition-[transform,background-color,color,opacity,box-shadow] duration-200 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[18px] [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        /** The one primary action on a screen. */
-        primary: 'bg-brand text-brand-foreground shadow-[0_8px_30px_-12px_rgb(159_220_255/0.8)] hover:bg-[#b9e6ff]',
-        secondary: 'bg-surface-2 text-foreground shadow-[inset_0_0_0_1px_var(--hairline)] hover:bg-surface-3',
-        outline: 'text-foreground shadow-[inset_0_0_0_1px_var(--hairline-strong)] hover:bg-surface-2',
-        ghost: 'text-muted hover:bg-surface-2 hover:text-foreground',
-        /** Captain actions only. */
-        gold: 'bg-gold text-black hover:bg-[#f8d47a]',
+        /** The one main action on a screen. Candlelight. */
+        primary: 'bg-accent text-accent-ink shadow-[0_10px_40px_-14px_rgb(246_185_79/0.7)] hover:bg-[#ffc866]',
+        /** Light pill, the portfolio's default button. */
+        light: 'bg-ink text-bg hover:bg-white',
+        secondary: 'bg-bg-2 text-ink ring-1 ring-inset ring-line hover:ring-line-2',
+        ghost: 'text-ink-2 hover:bg-bg-2 hover:text-ink',
       },
       size: {
-        sm: 'h-9 rounded-lg px-3 text-[13px]',
-        md: 'h-11 rounded-xl px-4 text-sm',
-        lg: 'h-14 rounded-2xl px-6 text-base',
-        icon: 'size-9 rounded-lg',
+        sm: 'h-10 px-4 text-[14px]',
+        md: 'h-12 px-5 text-[15px]',
+        lg: 'h-[52px] px-6 text-base',
+        icon: 'size-10',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },

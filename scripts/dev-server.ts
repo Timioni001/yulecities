@@ -1,13 +1,12 @@
 // Local stand-in for Netlify Server: same app, listening on a port.
-// `netlify dev` (CLI 27.17+, Node 24) runs netlify/server/index.ts directly.
-import { createApp } from '../game/app.ts';
+import { createApp } from '../server/app.ts';
 
-const port = Number(process.env.SLEIGH_SERVER_PORT ?? 8787);
-const { server, manager } = await createApp(process.env);
-server.listen(port, () => console.log(`[sleigh] server on http://localhost:${port}`));
+const port = Number(process.env.YULE_SERVER_PORT ?? 8787);
+const { server, shutdown } = await createApp({ env: process.env, geo: () => ({ city: process.env.YULE_FAKE_CITY }) });
+server.listen(port, () => console.log(`[yule] server on http://localhost:${port}`));
 
 const stop = async () => {
-  await manager.shutdown();
+  await shutdown();
   server.close();
   process.exit(0);
 };

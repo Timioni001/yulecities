@@ -2,123 +2,85 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/outfit";
+@import "@fontsource/vt323";
+@import "@fontsource/comic-neue/400.css";
+@import "@fontsource/comic-neue/700.css";
 
 /* ------------------------------------------------------------------
-   Sleigh Street tokens: a trading floor after dark.
-   Monochrome first. Colour only when it means something:
-     bull green  = a price or score going up
-     bear red    = a price or score going down
-     gold        = the captain armband and winners
-     frost       = the one brand accent: primary buttons, your turn,
-                   countdowns, things you can tap. Never a price move.
+   YuleCities. Two looks:
+   1. The app shell: a winter night. One zinc neutral scale, crisp type
+      and one warm accent (candlelight) for the main action.
+   2. The gift pages: lovingly, deliberately 1999. They live under
+      .y2k and never borrow shell styles.
 ------------------------------------------------------------------- */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-surface-1: var(--surface-1);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-hairline: var(--hairline);
-  --color-hairline-strong: var(--hairline-strong);
-  --color-muted: var(--muted);
-  --color-faint: var(--faint);
-  --color-bull: var(--bull);
-  --color-bear: var(--bear);
-  --color-gold: var(--gold);
-  --color-brand: var(--brand);
-  --color-brand-soft: var(--brand-soft);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-stage: var(--stage);
-
-  --color-sector-toys: var(--sector-toys);
-  --color-sector-food: var(--sector-food);
-  --color-sector-travel: var(--sector-travel);
-  --color-sector-decor: var(--sector-decor);
-
-  --color-border: var(--hairline);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-live: var(--live);
+  --color-border: var(--line);
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --font-display: "Archivo Variable", "Geist Variable", ui-sans-serif, sans-serif;
+  --font-display: "Outfit Variable", "Geist Variable", ui-sans-serif, sans-serif;
+  --font-pixel: "VT323", ui-monospace, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
+  --radius-2xl: 36px;
 
-  --text-label: 11px;
-  --text-label--letter-spacing: 0.1em;
-  --text-label--line-height: 14px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-shake: shake 0.7s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.4s ease-in-out infinite;
+  --animate-pulse-dot: pulse-dot 1.8s var(--ease-out) infinite;
 
-  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-live-dot: live-dot 1.6s var(--ease-snap) infinite;
-  --animate-shake: shake 0.6s ease-in-out infinite;
-  --animate-float-up: float-up 2.6s var(--ease-snap) forwards;
-  --animate-marquee: marquee 60s linear infinite;
-  --animate-urgent: urgent 1s ease-in-out infinite;
-
-  @keyframes live-dot {
-    0% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.6); }
-    70% { box-shadow: 0 0 0 6px transparent; }
-    100% { box-shadow: 0 0 0 0 transparent; }
-  }
   @keyframes shake {
-    0%, 100% { transform: rotate(0deg); }
-    25% { transform: rotate(-8deg); }
-    50% { transform: rotate(7deg); }
-    75% { transform: rotate(-4deg); }
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(-6deg) scale(1.02); }
+    40% { transform: rotate(5deg) scale(1.04); }
+    60% { transform: rotate(-4deg) scale(1.02); }
+    80% { transform: rotate(3deg); }
   }
-  @keyframes float-up {
-    0% { transform: translateY(0) scale(0.6); opacity: 0; }
-    15% { transform: translateY(-20px) scale(1.1); opacity: 1; }
-    100% { transform: translateY(-220px) scale(1); opacity: 0; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
   }
-  @keyframes marquee {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-  }
-  @keyframes urgent {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.45; }
+  @keyframes pulse-dot {
+    0% { box-shadow: 0 0 0 0 rgb(134 239 172 / 0.6); }
+    70% { box-shadow: 0 0 0 7px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
   }
 }
 
 @layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ffffff;
-    --surface-1: #141416;
-    --surface-2: #1c1c1f;
-    --surface-3: #27272b;
-    --hairline: rgb(255 255 255 / 0.07);
-    --hairline-strong: rgb(255 255 255 / 0.14);
-    --muted: #8e8e93;
-    --faint: #5c5c63;
-    --stage: #050505;
-
-    --bull: #16c784;
-    --bear: #ea3943;
-    --gold: #f5c451;
-    --brand: #9fdcff;
-    --brand-soft: rgb(159 220 255 / 0.12);
-    /* Near-black on frost passes AA comfortably */
-    --brand-foreground: #06121a;
-
-    /* Sector tints: low saturation so green and red still dominate */
-    --sector-toys: #c58bb0;
-    --sector-food: #c99a6b;
-    --sector-travel: #7ea6d6;
-    --sector-decor: #74b3a6;
-
-    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     color-scheme: dark;
+    --bg: #0b0b0d;
+    --bg-2: #18181b;
+    --card: #131316;
+    --line: #27272a;
+    --line-2: #3f3f46;
+    --ink: #fafafa;
+    --ink-2: #a1a1aa;
+    --ink-3: #8b8b94;
+    /* Candlelight. The one warm accent: the main action and highlights. */
+    --accent: #f6b94f;
+    --accent-ink: #1a1206;
+    /* Presence dots only. */
+    --live: #86efac;
   }
-
   * {
-    @apply border-hairline;
+    @apply border-line;
   }
   html,
   body,
@@ -126,17 +88,18 @@
     min-height: 100%;
   }
   html {
-    @apply font-sans;
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
   }
   body {
-    @apply bg-background text-foreground antialiased;
     margin: 0;
-    /* Every number uses tabular figures so tickers never jitter. */
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-    overscroll-behavior-y: none;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
   button {
     cursor: pointer;
@@ -146,36 +109,59 @@
     cursor: default;
   }
   :focus-visible {
-    outline: 2px solid var(--brand);
-    outline-offset: 2px;
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+    border-radius: 10px;
   }
   ::selection {
-    background: var(--brand);
-    color: var(--brand-foreground);
+    background: var(--ink);
+    color: var(--bg);
   }
 }
 
 @layer utilities {
   .num {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-    letter-spacing: -0.02em;
   }
-  /* Wide heavy grotesk for headings and big numbers */
-  .font-display {
-    font-family: var(--font-display);
-    font-stretch: 118%;
-    font-feature-settings: "tnum" 1;
-    letter-spacing: -0.02em;
-  }
-  .label {
-    font-size: var(--text-label);
-    line-height: var(--text-label--line-height);
-    letter-spacing: var(--text-label--letter-spacing);
+  /* Mono tag with a dot, the shell's section label */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .tag::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .tag-live::before {
+    background: var(--live);
+    animation: pulse-dot 1.8s var(--ease-out) infinite;
+  }
+  .mega {
+    font-family: var(--font-display);
     font-weight: 600;
-    color: var(--muted);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  .h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
   }
   .no-scrollbar {
     scrollbar-width: none;
@@ -186,56 +172,340 @@
   .pb-safe {
     padding-bottom: max(env(safe-area-inset-bottom), 12px);
   }
-
-  /* A raised surface: hairline plus a faint top light */
-  .panel {
-    background: var(--surface-1);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.04),
-      inset 0 0 0 1px var(--hairline);
-  }
-  /* Film grain on a stage surface */
-  .noise {
-    isolation: isolate;
-    position: relative;
-  }
-  .noise::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background-image: var(--noise);
-    opacity: 0.04;
-    pointer-events: none;
-  }
-  .dot-grid {
-    background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
-    background-size: 22px 22px;
-  }
-  .glow-brand {
-    box-shadow:
-      inset 0 0 0 1px rgb(159 220 255 / 0.5),
-      0 0 36px -14px rgb(159 220 255 / 0.7);
-  }
-  .glow-gold {
-    box-shadow:
-      inset 0 0 0 1px rgb(245 196 81 / 0.55),
-      0 0 32px -12px rgb(245 196 81 / 0.6);
-  }
-  .text-glow-gold {
-    text-shadow: 0 0 28px rgb(245 196 81 / 0.45);
+  .pixelated {
+    image-rendering: pixelated;
+    shape-rendering: crispEdges;
   }
 }
 
+/* ==================================================================
+   THE 1999 PAGES
+   Everything below is scoped to .y2k. Colours come from CSS variables
+   set per palette (see src/retro/palettes.ts).
+   ================================================================== */
+
+.y2k {
+  --y-bg: #000;
+  --y-tile: none;
+  --y-panel: #fff;
+  --y-panel-ink: #000;
+  --y-ink: #fff;
+  --y-head: #ff0;
+  --y-link: #00f;
+  --y-visited: #800080;
+  --y-accent: #f0f;
+  --y-border: #888;
+  --y-head-font: "Times New Roman", Times, serif;
+  position: relative;
+  min-height: 100%;
+  background-color: var(--y-bg);
+  background-image: var(--y-tile);
+  color: var(--y-ink);
+  font-family: "Times New Roman", Times, serif;
+  font-size: 17px;
+  line-height: 1.4;
+  -webkit-font-smoothing: auto;
+  overflow-wrap: anywhere;
+}
+.y2k * {
+  border-color: var(--y-border);
+}
+.y2k .y-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px 12px 40px;
+}
+.y2k .y-title {
+  font-family: var(--y-head-font);
+  color: var(--y-head);
+  text-align: center;
+  font-size: clamp(30px, 7vw, 46px);
+  line-height: 1.05;
+  margin: 10px 0 6px;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.55);
+  font-weight: 700;
+}
+.y2k .y-h {
+  font-family: var(--y-head-font);
+  color: var(--y-head);
+  font-size: 23px;
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+.y2k .y-panel {
+  background: var(--y-panel);
+  color: var(--y-panel-ink);
+  border: 3px ridge var(--y-border);
+  padding: 12px 14px;
+}
+.y2k .y-panel a,
+.y2k .y-link {
+  color: var(--y-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.y2k .y-link:visited,
+.y2k .y-link:active {
+  color: var(--y-visited);
+}
+.y2k .y-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 6px;
+}
+.y2k .y-table td {
+  vertical-align: top;
+}
+.y2k .y-hr {
+  height: 10px;
+  border: 0;
+  margin: 18px 0;
+  background: var(--y-hr, repeating-linear-gradient(90deg, var(--y-accent) 0 12px, var(--y-head) 12px 24px));
+}
+.y2k ul.y-list {
+  margin: 0;
+  padding-left: 22px;
+  list-style: square;
+}
+.y2k ol.y-list {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 26px;
+}
+.y2k .y-list li {
+  margin: 3px 0;
+}
+.y2k .y-small {
+  font-size: 13px;
+}
+.y2k .y-blink {
+  animation: y-blink 1.1s steps(1) infinite;
+}
+@keyframes y-blink {
+  50% { opacity: 0; }
+}
+
+/* Marquee without <marquee> */
+.y2k .y-marquee {
+  overflow: hidden;
+  white-space: nowrap;
+  border: 2px inset var(--y-border);
+  background: var(--y-panel);
+  color: var(--y-accent);
+  font-weight: 700;
+  font-family: "Comic Sans MS", "Comic Neue", cursive;
+  padding: 4px 0;
+}
+.y2k .y-marquee > span {
+  display: inline-block;
+  padding-left: 100%;
+  animation: y-scroll 18s linear infinite;
+}
+@keyframes y-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+/* Beveled odometer */
+.y2k .y-counter {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: #222;
+  border: 3px outset #9a9a9a;
+}
+.y2k .y-counter span {
+  display: inline-block;
+  width: 0.95em;
+  text-align: center;
+  font-family: "VT323", monospace;
+  font-size: 26px;
+  line-height: 1.05;
+  color: #39ff14;
+  background: linear-gradient(#000 0 48%, #111 52% 100%);
+  border: 1px solid #444;
+}
+
+/* 88x31 badges */
+.y2k .y-badge {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 88px;
+  height: 31px;
+  padding: 0 4px;
+  border: 2px outset #c0c0c0;
+  background: var(--b-bg, #000080);
+  color: var(--b-ink, #fff);
+  font-family: Verdana, Geneva, sans-serif;
+  font-size: 9px;
+  line-height: 1.05;
+  text-align: center;
+  font-weight: 700;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.y2k .y-badge b {
+  color: var(--b-hi, #ff0);
+  font-size: 10px;
+}
+
+/* Win98-ish buttons used inside the pages */
+.y2k .y-btn {
+  font-family: "MS Sans Serif", Tahoma, Verdana, sans-serif;
+  font-size: 14px;
+  color: #000;
+  background: #c0c0c0;
+  border: 2px outset #fff;
+  padding: 4px 10px;
+  min-height: 32px;
+}
+.y2k .y-btn:active:not(:disabled) {
+  border-style: inset;
+}
+.y2k .y-btn:disabled {
+  color: #808080;
+}
+.y2k .y-input {
+  font-family: "Times New Roman", serif;
+  font-size: 16px;
+  border: 2px inset #c0c0c0;
+  background: #fff;
+  color: #000;
+  padding: 4px 6px;
+  width: 100%;
+}
+
+/* Neighborhood type */
+.y2k.hood-fireplace { --y-head-font: Georgia, "Times New Roman", serif; }
+.y2k.hood-fireplace .y-title { font-style: italic; }
+.y2k.hood-snowfield { --y-head-font: Georgia, "Times New Roman", serif; }
+.y2k.hood-tinsel { --y-head-font: "Comic Sans MS", "Comic Neue", cursive; }
+.y2k.hood-tinsel .y-title {
+  background: linear-gradient(90deg, #ff4fd8, #ffe14f, #4fffb0, #4fc3ff, #ff4fd8);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(2px 2px 0 #000);
+  animation: y-rainbow 4s linear infinite;
+}
+@keyframes y-rainbow {
+  to { background-position: 200% 0; }
+}
+.y2k.hood-gingerbread { --y-head-font: "Comic Sans MS", "Comic Neue", cursive; }
+.y2k.hood-workshop { --y-head-font: "VT323", "Courier New", monospace; font-family: "Courier New", Courier, monospace; font-size: 16px; }
+.y2k.hood-workshop .y-title { font-size: clamp(36px, 9vw, 58px); letter-spacing: 0.02em; }
+.y2k.hood-workshop .y-h { font-size: 28px; }
+.y2k.hood-aurora { --y-head-font: Georgia, "Times New Roman", serif; }
+.y2k.hood-aurora .y-title { font-style: italic; text-shadow: 0 0 14px var(--y-accent), 2px 2px 0 rgb(0 0 0 / 0.5); }
+
+@media (max-width: 560px) {
+  .y2k { font-size: 16px; }
+  .y2k .y-table,
+  .y2k .y-table tbody,
+  .y2k .y-table tr,
+  .y2k .y-table td {
+    display: block;
+    width: 100% !important;
+  }
+  .y2k .y-table { border-spacing: 0; }
+  .y2k .y-table td + td { margin-top: 10px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .y2k .y-marquee > span {
+    animation: none;
+    padding-left: 8px;
+    white-space: normal;
+  }
+  .y2k .y-blink,
+  .y2k.hood-tinsel .y-title {
+    animation: none;
+  }
   .animate-shake,
-  .animate-marquee {
+  .animate-twinkle {
     animation: none;
   }
 }
 
-/* Tighter fade on rolling digits so a spin never spills past the line. */
-number-flow-react {
-  --number-flow-mask-height: 0.1em;
+/* Webring bar, inline editing, loading rows */
+.y2k .y-ring {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #c0c0c0;
+  border-bottom: 2px outset #fff;
+  color: #000;
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 13px;
 }
+.y2k .y-ring-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 6px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.y2k .y-ring .y-btn { min-height: 30px; font-size: 13px; padding: 2px 9px; }
+.y2k .y-ring-meta { display: flex; flex-direction: column; line-height: 1.15; margin: 0 4px; flex: 1; min-width: 120px; }
+.y2k .y-ring-meta span { font-size: 12px; }
+.y2k .y-ring-join { font-weight: 700; }
+@media (max-width: 560px) {
+  .y2k .y-ring-inner { gap: 4px; }
+  .y2k .y-ring-meta { order: -1; flex-basis: 100%; flex-direction: row; justify-content: space-between; gap: 6px; }
+  .y2k .y-ring .y-btn { flex: 1 1 auto; padding: 2px 6px; white-space: nowrap; }
+}
+.y2k .y-edit {
+  outline: 1px dashed transparent;
+  outline-offset: 2px;
+  border-radius: 2px;
+  cursor: text;
+  transition: outline-color 0.15s, background-color 0.15s;
+}
+.y2k .y-edit:hover { outline-color: currentColor; }
+.y2k .y-edit:focus { outline: 2px dashed var(--y-accent); background: rgb(255 255 0 / 0.18); }
+.y2k .y-redo {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  font-size: 12px;
+  padding: 1px 7px;
+}
+.y2k .y-loading {
+  padding: 10px;
+  text-align: center;
+  font-family: "VT323", monospace;
+  font-size: 20px;
+  opacity: 0.8;
+}
+.y2k .y-stamp { flex-shrink: 0; filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.35)); }
+.y2k .y-digit { animation: y-roll 0.35s var(--ease-out); }
+@keyframes y-roll {
+  from { transform: translateY(-40%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .y2k .y-digit { animation: none; }
+}
+
+/* Twinkling ring map lights */
+.ring-light { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .ring-light { animation: twinkle var(--tw, 2.4s) ease-in-out infinite; animation-delay: var(--td, 0s); }
+}
+.y2k .y-marquee.is-static > span {
+  padding-left: 0;
+  animation: none;
+  white-space: normal;
+  display: inline;
+}
+.y2k .y-marquee.is-static { padding: 4px 8px; white-space: normal; }

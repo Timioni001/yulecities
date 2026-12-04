@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const serverPort = Number(process.env.SLEIGH_SERVER_PORT ?? 8787);
+const serverPort = Number(process.env.YULE_SERVER_PORT ?? 8787);
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

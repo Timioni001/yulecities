@@ -1,35 +1,40 @@
-import { useEffect, useState } from 'react';
+// A tiny path router: /, /make and /~slug. Gift links add ?gift=KEY.
+import { useSyncExternalStore } from 'react';
 
-export type Route = { name: 'home' } | { name: 'room'; code: string; watch: boolean };
+export type Route = { name: 'home' } | { name: 'make' } | { name: 'page'; slug: string; gift: string | null };
 
-export function parseRoute(): Route {
-  const m = location.pathname.match(/^\/r\/([A-Za-z]{5})\/?$/);
-  if (m) return { name: 'room', code: m[1].toUpperCase(), watch: new URLSearchParams(location.search).has('watch') };
+function parse(): Route {
+  const { pathname, search } = window.location;
+  const m = decodeURIComponent(pathname).match(/^\/~([a-z0-9-]{1,24})\/?$/);
+  if (m) return { name: 'page', slug: m[1], gift: new URLSearchParams(search).get('gift') };
+  if (pathname.replace(/\/$/, '') === '/make') return { name: 'make' };
   return { name: 'home' };
 }
 
+let current = parse();
 const listeners = new Set<() => void>();
+const emit = () => {
+  current = parse();
+  for (const fn of listeners) fn();
+};
+window.addEventListener('popstate', emit);
 
-export function navigate(path: string, replace = false): void {
-  if (replace) history.replaceState(null, '', path);
-  else history.pushState(null, '', path);
-  for (const l of listeners) l();
+export function navigate(to: string, opts: { replace?: boolean } = {}): void {
+  if (opts.replace) history.replaceState(null, '', to);
+  else history.pushState(null, '', to);
+  emit();
+  window.scrollTo({ top: 0 });
 }
 
 export function useRoute(): Route {
-  const [route, setRoute] = useState(parseRoute);
-  useEffect(() => {
-    const fn = () => setRoute(parseRoute());
-    listeners.add(fn);
-    window.addEventListener('popstate', fn);
-    return () => {
-      listeners.delete(fn);
-      window.removeEventListener('popstate', fn);
-    };
-  }, []);
-  return route;
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => current,
+  );
 }
 
-export function inviteUrl(code: string, watch = false): string {
-  return `${location.origin}/r/${code}${watch ? '?watch=1' : ''}`;
-}
+export const pageUrl = (slug: string) => `/~${slug}`;
+export const absolute = (path: string) => `${window.location.origin}${path}`;

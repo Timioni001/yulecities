@@ -1,113 +1,131 @@
-import type { ClientMsg, JoinMode, ServerMsg } from '../../shared/types.ts';
-import { clientId, loadProfile } from './identity.ts';
-import { useGame } from './store.ts';
+// One WebSocket for the whole app. The server is the source of truth for
+// who's here, hits and the guestbook; this store mirrors what it says.
+import { create } from 'zustand';
+import type { ClientMsg, GuestbookEntry, ServerMsg, Visitor } from '../../shared/types.ts';
+import { clientId, loadProfile, ownerToken, type Profile } from './identity.ts';
+
+interface RoomState {
+  status: 'connecting' | 'open' | 'closed';
+  you: string | null;
+  slug: string | null;
+  visitors: Visitor[];
+  hits: number;
+  guestbook: GuestbookEntry[];
+  surfers: number;
+  live: Record<string, number>;
+  profile: Profile;
+}
+
+export const useRoom = create<RoomState>(() => ({
+  status: 'connecting',
+  you: null,
+  slug: null,
+  visitors: [],
+  hits: 0,
+  guestbook: [],
+  surfers: 0,
+  live: {},
+  profile: loadProfile(),
+}));
+
+type Ev = Extract<ServerMsg, { t: 'snowball' | 'sparkle' | 'unwrapped' | 'signed' }>;
+const listeners = new Set<(m: Ev) => void>();
+export function onRoomEvent(fn: (m: Ev) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 
 let ws: WebSocket | null = null;
-let lastJoin: Extract<ClientMsg, { t: 'join' }> | null = null;
-let wantOpen = false;
+let wanted: string | null = null;
 let retry = 0;
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
-let pingTimer: ReturnType<typeof setInterval> | null = null;
-const welcomeWaiters = new Set<(m: Extract<ServerMsg, { t: 'welcome' }> | null, err?: string) => void>();
+let timer: ReturnType<typeof setTimeout> | null = null;
 
-function url(): string {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${proto}://${location.host}/ws`;
+function send(m: ClientMsg): void {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 }
 
-function open(): void {
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
-  const store = useGame.getState();
-  store.setStatus(retry === 0 ? 'connecting' : 'reconnecting');
-  const sock = new WebSocket(url());
+function sendEnter(): void {
+  const { profile } = useRoom.getState();
+  send({ t: 'enter', slug: wanted, name: profile.name, avatar: profile.avatar, clientId: clientId(), ownerToken: wanted ? (ownerToken(wanted) ?? undefined) : undefined });
+}
+
+function handle(m: ServerMsg): void {
+  switch (m.t) {
+    case 'room':
+      useRoom.setState({ you: m.you, slug: m.slug, visitors: m.visitors, hits: m.hits, guestbook: m.guestbook, surfers: m.surfers });
+      return;
+    case 'presence':
+      useRoom.setState((s) => {
+        let v = s.visitors;
+        if (m.left) v = v.filter((x) => x.id !== m.left);
+        if (m.joined) v = [...v.filter((x) => x.id !== m.joined!.id), m.joined];
+        return { visitors: v };
+      });
+      return;
+    case 'hits':
+      useRoom.setState({ hits: m.hits });
+      return;
+    case 'guestbook':
+      useRoom.setState((s) => ({ guestbook: [m.entry, ...s.guestbook.filter((g) => g.id !== m.entry.id)].slice(0, 60) }));
+      return;
+    case 'ring':
+      useRoom.setState({ surfers: m.surfers, live: m.live });
+      return;
+    case 'snowball':
+    case 'sparkle':
+    case 'unwrapped':
+    case 'signed':
+      for (const fn of listeners) fn(m);
+      return;
+  }
+}
+
+function connect(): void {
+  if (ws) return;
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const sock = new WebSocket(`${proto}://${location.host}/ws`);
   ws = sock;
+  useRoom.setState({ status: 'connecting' });
   sock.onopen = () => {
     retry = 0;
-    useGame.getState().setStatus('open');
-    if (lastJoin) sock.send(JSON.stringify(lastJoin));
-    if (pingTimer) clearInterval(pingTimer);
-    pingTimer = setInterval(() => send({ t: 'ping' }), 15_000);
+    useRoom.setState({ status: 'open' });
+    sendEnter();
   };
-  sock.onmessage = (ev) => {
-    let msg: ServerMsg;
+  sock.onmessage = (e) => {
     try {
-      msg = JSON.parse(ev.data as string);
+      handle(JSON.parse(e.data as string) as ServerMsg);
     } catch {
-      return;
+      // ignore
     }
-    if (msg.t === 'welcome') {
-      // From now on, reconnecting means rejoining this room.
-      lastJoin = {
-        t: 'join',
-        mode: msg.role === 'spectator' ? 'watch' : 'join',
-        code: msg.room.code,
-        name: lastJoin?.name ?? loadProfile().name,
-        avatar: lastJoin?.avatar ?? loadProfile().avatar,
-        clientId: clientId(),
-      };
-      for (const w of welcomeWaiters) w(msg);
-      welcomeWaiters.clear();
-    }
-    if (msg.t === 'error' && msg.code === 'not_found') {
-      for (const w of welcomeWaiters) w(null, msg.message);
-      welcomeWaiters.clear();
-      wantOpen = false;
-      lastJoin = null;
-    }
-    useGame.getState().receive(msg);
   };
   sock.onclose = () => {
-    if (pingTimer) clearInterval(pingTimer);
-    pingTimer = null;
-    if (ws !== sock) return;
-    ws = null;
-    if (!wantOpen) {
-      useGame.getState().setStatus('idle');
-      return;
-    }
-    // 1012 = server restarting: come straight back. Otherwise back off.
-    const delay = Math.min(8_000, 300 * 2 ** retry) + Math.random() * 300;
-    retry += 1;
-    useGame.getState().setStatus('reconnecting');
-    retryTimer = setTimeout(open, delay);
+    if (ws === sock) ws = null;
+    useRoom.setState({ status: 'closed', visitors: [] });
+    const wait = Math.min(8000, 400 * 2 ** retry++) + Math.random() * 300;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(connect, wait);
   };
 }
 
-export function send(msg: ClientMsg): void {
-  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-}
+export const room = {
+  /** Enter a page's room, or null for the home page and maker. */
+  enter(slug: string | null): void {
+    wanted = slug;
+    if (useRoom.getState().slug !== slug) useRoom.setState({ visitors: [], guestbook: [], hits: 0, slug: null });
+    if (!ws) connect();
+    else sendEnter();
+  },
+  /** Re-sends who you are, e.g. after unwrapping or renaming. */
+  refresh: sendEnter,
+  sign: (text: string) => send({ t: 'sign', text }),
+  snowball: (to: string) => send({ t: 'snowball', to }),
+  sparkle: (x: number, y: number) => send({ t: 'sparkle', x, y }),
+  setProfile(p: Profile): void {
+    useRoom.setState({ profile: p });
+    sendEnter();
+  },
+};
 
-/** Connects (or reuses the socket) and joins a room. Resolves on welcome. */
-export function joinRoom(mode: JoinMode, code?: string): Promise<Extract<ServerMsg, { t: 'welcome' }>> {
-  const profile = loadProfile();
-  lastJoin = { t: 'join', mode, code, name: profile.name, avatar: profile.avatar, clientId: clientId() };
-  wantOpen = true;
-  const p = new Promise<Extract<ServerMsg, { t: 'welcome' }>>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      welcomeWaiters.delete(waiter);
-      reject(new Error('The server took too long to answer. Try again'));
-    }, 12_000);
-    const waiter = (m: Extract<ServerMsg, { t: 'welcome' }> | null, err?: string) => {
-      clearTimeout(timer);
-      if (m) resolve(m);
-      else reject(new Error(err ?? 'Could not join'));
-    };
-    welcomeWaiters.add(waiter);
-  });
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(lastJoin));
-  else if (!ws || ws.readyState === WebSocket.CLOSED) {
-    retry = 0;
-    open();
-  }
-  return p;
-}
-
-export function leaveRoom(): void {
-  send({ t: 'leave' });
-  wantOpen = false;
-  lastJoin = null;
-  ws?.close();
-  ws = null;
-  useGame.getState().reset();
-}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !ws) connect();
+});

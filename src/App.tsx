@@ -1,27 +1,19 @@
 import { Toaster } from 'sonner';
-import { Snow } from './components/snow.tsx';
 import { useRoute } from './lib/router.ts';
+import { GiftPage } from './screens/GiftPage.tsx';
 import { Home } from './screens/Home.tsx';
-import { RoomScreen } from './screens/RoomScreen.tsx';
+import { Maker } from './screens/Maker.tsx';
 
 export function App() {
   const route = useRoute();
   return (
     <>
-      {route.name === 'home' && <Snow />}
+      {route.name === 'home' ? <Home /> : route.name === 'make' ? <Maker /> : <GiftPage key={route.slug} slug={route.slug} gift={route.gift} />}
       <Toaster
-        position="top-center"
         theme="dark"
-        toastOptions={{
-          classNames: {
-            toast: '!bg-surface-2 !text-foreground !border-hairline-strong !rounded-xl !font-sans',
-            error: '!text-bear',
-          },
-        }}
+        position="top-center"
+        toastOptions={{ className: '!rounded-[18px] !border-line !bg-card !text-ink !font-sans', style: { fontSize: 15 } }}
       />
-      <div className="relative z-10 min-h-dvh">
-        {route.name === 'home' ? <Home /> : <RoomScreen key={route.code} code={route.code} watch={route.watch} />}
-      </div>
     </>
   );
 }
