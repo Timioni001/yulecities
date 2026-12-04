@@ -16,6 +16,7 @@ Built for Netlify Unwrapped, Week 1 (Games, primitive: Netlify Server).
 
 Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Lucide, canvas-confetti, Zod, ws and the Anthropic SDK through Netlify AI Gateway. Fonts: Outfit, Geist, Pacifico, VT323 and Comic Neue via Fontsource. No images: every sprite, tree and tile is drawn in code.
 
+
 ## Safety
 
 - Gift contents never leave the server while wrapped. The gift key and owner token never leave it at all.
