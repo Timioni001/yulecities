@@ -27,6 +27,8 @@ export interface AppOptions {
   geo?: (req: IncomingMessage) => { city?: string; ip?: string };
   /** What Netlify's request context says about the current request, for /proof. */
   context?: () => ProofView['request'];
+  /** How often to ping sockets and drop the ones that stopped answering. */
+  heartbeatMs?: number;
 }
 
 const BODY_MAX = 24_000;
@@ -336,6 +338,8 @@ export async function createApp(o: AppOptions = {}) {
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  // Ping every 25s and drop sockets that did not answer the last ping.
+  const alive = new WeakMap<object, boolean>();
   server.on('upgrade', (req, socket, head) => {
     const path = new URL(req.url ?? '/', 'http://local').pathname;
     if (path !== '/ws') {
@@ -344,6 +348,10 @@ export async function createApp(o: AppOptions = {}) {
     }
     const city = cleanText(geo(req).city ?? '', 40) || undefined;
     wss.handleUpgrade(req, socket, head, (ws) => {
+      // With noServer, ws does not emit 'connection' on its own, so mark the
+      // socket alive here. Without this the heartbeat dropped every socket.
+      alive.set(ws, true);
+      ws.on('pong', () => alive.set(ws, true));
       const conn = hub.connect(ws, city);
       ws.on('message', (data) => conn.onMessage(data.toString()));
       ws.on('close', conn.onClose);
@@ -351,12 +359,6 @@ export async function createApp(o: AppOptions = {}) {
     });
   });
 
-  // Ping every 25s and drop dead sockets.
-  const alive = new WeakMap<object, boolean>();
-  wss.on('connection', (ws) => {
-    alive.set(ws, true);
-    ws.on('pong', () => alive.set(ws, true));
-  });
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!alive.get(ws)) {
@@ -366,7 +368,7 @@ export async function createApp(o: AppOptions = {}) {
       alive.set(ws, false);
       ws.ping();
     }
-  }, 25_000);
+  }, o.heartbeatMs ?? 25_000);
   heartbeat.unref?.();
 
   const shutdown = async () => {

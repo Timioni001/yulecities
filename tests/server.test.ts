@@ -314,4 +314,20 @@ describe('yulecities server', () => {
     };
     expect((await fetch(`${base}/api/pages`, { method: 'POST', body: JSON.stringify(draft) })).status).toBe(422);
   });
+
+  it('keeps healthy sockets open across heartbeats', async () => {
+    const hb = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: new MemoryKV(), heartbeatMs: 60 });
+    await new Promise<void>((r) => hb.server.listen(0, r));
+    const port = (hb.server.address() as AddressInfo).port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    let closed = false;
+    ws.on('close', () => (closed = true));
+    await new Promise((r) => ws.on('open', r));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(closed).toBe(false);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
+    await hb.shutdown();
+    hb.server.close();
+  });
 });
