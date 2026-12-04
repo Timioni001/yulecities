@@ -550,3 +550,10 @@
   0%, 100% { transform: rotate(-4deg); }
   50% { transform: rotate(4deg); }
 }
+
+/* Netlify adds a "Powered by Netlify" badge (bottom right, 64px tall) on
+   this plan. Lift our bottom action bars above it so it never covers the
+   main button. Only applies when the badge is on the page. */
+body:has(#nl-badge-frame) .pb-safe {
+  padding-bottom: calc(max(env(safe-area-inset-bottom), 12px) + 64px);
+}
