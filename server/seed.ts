@@ -24,7 +24,7 @@ const SEED_WISHES: Record<string, { wishes: string[]; claimed: number[] }> = {
 };
 
 /** Bump when the seed list changes. Older seed pages are swapped out on boot. */
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 
 export const SEEDS: Seed[] = [
   { name: 'Emily', loves: ['houseplants', 'mince pies', 'crime podcasts'], joke: 'always 15 minutes late, even to her own party', relation: 'my sister', from: 'Jack', hood: 'gingerbread', note: 'For the girl who keeps 40 plants alive and still forgets her keys.' },
@@ -98,18 +98,22 @@ const DAY = 86_400_000;
 export async function seedAndMigrate(store: Store, now = Date.now()): Promise<number> {
   const version = (await store.kv.get<number>('meta/seed')) ?? (store.size > 0 ? 1 : 0);
   if (version >= SEED_VERSION) return 0;
-  let made: number;
   if (store.size === 0) {
-    made = await seedIfEmpty(store, now);
-  } else {
+    const made = await seedIfEmpty(store, now);
+    await seedWishes(store, now);
+    await store.kv.set('meta/seed', SEED_VERSION);
+    return made;
+  }
+  // Version 1 had a different sample list and two test pages. Only those go.
+  // Later versions never delete anything: they only add what is missing.
+  if (version < 2) {
     for (const p of store.all()) {
       const legacy = LEGACY_SEEDS.some(([slug, from]) => p.slug === slug && p.from === from);
       const testPage = p.name === 'Ada' && p.from === 'Tunde';
-      if (legacy || testPage || (p.seeded && p.seeded < SEED_VERSION)) await store.remove(p.slug);
+      if (legacy || testPage) await store.remove(p.slug);
     }
-    if (version < 2) made = await seedPages(store, now);
-    else made = 0;
   }
+  const made = await seedPages(store, now);
   await seedWishes(store, now);
   await store.kv.set('meta/seed', SEED_VERSION);
   return made;

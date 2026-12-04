@@ -245,6 +245,25 @@ describe('yulecities server', () => {
     sam.ws.close();
   });
 
+  it('upgrades a seeded store without deleting anything, and refills missing samples', async () => {
+    const kv2 = new MemoryKV();
+    const first = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: kv2 });
+    await first.store.remove('emily');
+    await first.store.remove('poppy');
+    for (const p of first.store.all()) if (p.seeded) await first.store.save({ ...p, seeded: 2, wishlist: undefined });
+    const before = first.store.size;
+    await first.shutdown();
+    // Pretend this store was made by an older seed version.
+    await kv2.set('meta/seed', 2);
+    const next = await createApp({ env: { YULE_DISABLE_AI: '1' }, kv: kv2 });
+    expect(before).toBe(19);
+    expect(next.store.size).toBe(21);
+    expect(next.store.get('grandma-rose')?.wishlist?.length).toBe(3);
+    expect(next.store.get('chloe')?.seeded).toBe(2);
+    expect(next.store.get('emily')).toBeDefined();
+    await next.shutdown();
+  });
+
   it('rejects bad input and moderates pages', async () => {
     expect((await fetch(`${base}/api/build`, { method: 'POST', body: JSON.stringify({ name: '' }) })).status).toBe(400);
     expect((await fetch(`${base}/api/pages/nobody`)).status).toBe(404);
