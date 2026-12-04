@@ -8,9 +8,10 @@ export type Route =
   | { name: 'tour' }
   | { name: 'about' }
   | { name: 'console' }
+  | { name: 'proof' }
   | { name: 'page'; slug: string; gift: string | null };
 
-const STATIC = ['make', 'ring', 'tour', 'about', 'console'] as const;
+const STATIC = ['make', 'ring', 'tour', 'about', 'console', 'proof'] as const;
 
 function parse(): Route {
   const { pathname, search } = window.location;

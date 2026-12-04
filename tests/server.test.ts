@@ -287,6 +287,23 @@ describe('yulecities server', () => {
     await next.shutdown();
   });
 
+  it('reports live proof without leaking names, keys or wishes', async () => {
+    const proof = await (await fetch(`${base}/api/proof`)).json();
+    expect(proof.persistence).toBe('memory');
+    expect(proof.pages).toBe(app.store.size);
+    expect(proof.counters.wsConnections).toBeGreaterThan(0);
+    expect(proof.counters.sseStreams).toBeGreaterThan(0);
+    expect(proof.counters.blobWrites).toBeGreaterThan(0);
+    expect(proof.counters.wishesClaimed).toBeGreaterThan(0);
+    const types = proof.events.map((e: { type: string }) => e.type);
+    expect(types).toEqual(expect.arrayContaining(['join', 'claim', 'reveal', 'unwrap', 'wrap', 'build']));
+    const text = JSON.stringify(proof);
+    expect(text).not.toContain('Amy');
+    expect(text).not.toContain('record player');
+    expect(text).not.toContain('owner-isla');
+    expect(text).not.toContain('Love you');
+  });
+
   it('rejects bad input and moderates pages', async () => {
     expect((await fetch(`${base}/api/build`, { method: 'POST', body: JSON.stringify({ name: '' }) })).status).toBe(400);
     expect((await fetch(`${base}/api/pages/nobody`)).status).toBe(404);

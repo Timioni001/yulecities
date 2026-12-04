@@ -9,6 +9,7 @@ const GiftPage = lazy(() => import('./screens/GiftPage.tsx').then((m) => ({ defa
 const Ring = lazy(() => import('./screens/Ring.tsx').then((m) => ({ default: m.Ring })));
 const Tour = lazy(() => import('./screens/Tour.tsx').then((m) => ({ default: m.Tour })));
 const Console = lazy(() => import('./screens/Console.tsx').then((m) => ({ default: m.Console })));
+const Proof = lazy(() => import('./screens/Proof.tsx').then((m) => ({ default: m.Proof })));
 const About = lazy(() => import('./screens/About.tsx').then((m) => ({ default: m.About })));
 
 function Screen() {
@@ -26,6 +27,8 @@ function Screen() {
       return <About />;
     case 'console':
       return <Console />;
+    case 'proof':
+      return <Proof />;
     case 'page':
       return <GiftPage key={route.slug} slug={route.slug} gift={route.gift} />;
   }

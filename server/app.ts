@@ -6,10 +6,11 @@ import { WebSocketServer } from 'ws';
 import { TUNES, type Tune } from '../shared/hoods.ts';
 import { neighbors } from '../shared/ring.ts';
 import { occasionOf } from '../shared/occasions.ts';
-import { BLOCK_ORDER, type BlockKey, type BuildEvent, type Draft, type ManageView, type Page } from '../shared/types.ts';
+import { BLOCK_ORDER, type BlockKey, type BuildEvent, type Draft, type ManageView, type Page, type ProofView } from '../shared/types.ts';
 import { blocksSchema, briefSchema, cleanText, draftSchema } from '../shared/validate.ts';
 import { createGenerator, type Generator } from './generate.ts';
 import { createKV, type KV } from './kv.ts';
+import { Proof } from './proof.ts';
 import { createModerator, type Moderator } from './moderate.ts';
 import { Hub } from './rooms.ts';
 import { seedAndMigrate } from './seed.ts';
@@ -24,6 +25,8 @@ export interface AppOptions {
   seed?: boolean;
   /** Reads the visitor's city for a request, when the platform knows it. */
   geo?: (req: IncomingMessage) => { city?: string; ip?: string };
+  /** What Netlify's request context says about the current request, for /proof. */
+  context?: () => ProofView['request'];
 }
 
 const BODY_MAX = 24_000;
@@ -56,7 +59,24 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 export async function createApp(o: AppOptions = {}) {
   const env = o.env ?? process.env;
   const log = (m: string) => console.log(`[yule] ${m}`);
-  const kv = o.kv ?? (await createKV(log));
+  const proof = new Proof();
+  const rawKv = o.kv ?? (await createKV(log));
+  // Count every Netlify Blobs read and write for the /proof page.
+  const kv: KV = {
+    kind: rawKv.kind,
+    get: <T,>(key: string) => {
+      proof.count('blobReads');
+      return rawKv.get<T>(key);
+    },
+    set: (key, value) => {
+      proof.count('blobWrites');
+      return rawKv.set(key, value);
+    },
+    delete: (key) => {
+      proof.count('blobWrites');
+      return rawKv.delete(key);
+    },
+  };
   const store = new Store(kv, log);
   await store.load();
   if (o.seed !== false) {
@@ -66,7 +86,7 @@ export async function createApp(o: AppOptions = {}) {
   const generator = o.generator ?? createGenerator({ env, log });
   const moderator = o.moderator ?? createModerator(env, log);
   log(`generator: ${generator.ai ? `claude (${env.YULE_MODEL || 'claude-sonnet-5-5'})` : 'templates only'}`);
-  const hub = new Hub({ store, moderator, log });
+  const hub = new Hub({ store, moderator, log, proof });
   hub.start();
   const geo = o.geo ?? ((): { city?: string; ip?: string } => ({}));
 
@@ -140,6 +160,25 @@ export async function createApp(o: AppOptions = {}) {
       return json(res, 200, { ok: true, pages: store.size, surfers: hub.surfers, ai: generator.ai, persistence: kv.kind });
     }
 
+    if (method === 'GET' && path === '/api/proof') {
+      const view: ProofView = {
+        now: new Date().toISOString(),
+        bootedAt: new Date(proof.bootedAt).toISOString(),
+        startedAt: proof.startedAt ? new Date(proof.startedAt).toISOString() : null,
+        lastHealthAt: proof.lastHealthAt ? new Date(proof.lastHealthAt).toISOString() : null,
+        node: process.version,
+        persistence: kv.kind,
+        ai: generator.ai,
+        pages: store.size,
+        sockets: hub.surfers,
+        rooms: hub.roomCount,
+        counters: { ...proof.counters },
+        events: proof.recent(),
+        request: o.context?.() ?? {},
+      };
+      return json(res, 200, view);
+    }
+
     if (method === 'GET' && path === '/api/ring') {
       return json(res, 200, { ring: store.ring(), surfers: hub.surfers, live: hub.live() });
     }
@@ -177,10 +216,15 @@ export async function createApp(o: AppOptions = {}) {
         connection: 'keep-alive',
       });
       res.write(': building\n\n');
+      proof.count('sseStreams');
+      proof.record('build', null);
       const ctrl = new AbortController();
       res.on('close', () => ctrl.abort());
       const emit = (e: BuildEvent) => {
-        if (!res.writableEnded) res.write(`data: ${JSON.stringify(e)}\n\n`);
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify(e)}\n\n`);
+          proof.count('sseEvents');
+        }
       };
       try {
         await generator.stream(brief.data, emit, ctrl.signal);
@@ -217,6 +261,7 @@ export async function createApp(o: AppOptions = {}) {
       if (slug && !store.free(slug)) throw new HttpError(409, 'Someone already lives at that address. Try another.');
       const page = await store.create({ ...draft.data, slug });
       log(`wrapped /~${page.slug}`);
+      proof.record('wrap', page.slug);
       return json(res, 201, { slug: page.slug, giftKey: page.giftKey, editKey: page.editKey });
     }
 
@@ -277,6 +322,7 @@ export async function createApp(o: AppOptions = {}) {
   };
 
   const server = createServer((req, res) => {
+    proof.count('httpRequests');
     handle(req, res).catch((err) => {
       if (err instanceof HttpError) {
         if (!res.headersSent) json(res, err.status, { error: err.message });
@@ -329,5 +375,5 @@ export async function createApp(o: AppOptions = {}) {
     hub.stop();
   };
 
-  return { server, store, hub, shutdown };
+  return { server, store, hub, proof, shutdown };
 }

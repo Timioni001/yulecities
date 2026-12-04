@@ -6,6 +6,7 @@ import { AVATARS, type Avatar } from '../shared/hoods.ts';
 import type { ClientMsg, GuestbookEntry, Page, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
 import { cleanText } from '../shared/validate.ts';
 import type { Moderator } from './moderate.ts';
+import type { Proof } from './proof.ts';
 import type { Store } from './store.ts';
 import { isSlug, token } from './util.ts';
 
@@ -32,6 +33,8 @@ export interface HubOptions {
   moderator: Moderator;
   log?: (m: string) => void;
   now?: () => number;
+  /** Optional logbook for the /proof page. */
+  proof?: Proof;
 }
 
 const HIT_DEDUPE_MS = 10 * 60_000;
@@ -55,8 +58,10 @@ export class Hub {
   private moderator: Moderator;
   private log: (m: string) => void;
   private now: () => number;
+  private proof?: Proof;
 
   constructor(o: HubOptions) {
+    this.proof = o.proof;
     this.store = o.store;
     this.moderator = o.moderator;
     this.log = o.log ?? (() => {});
@@ -76,6 +81,11 @@ export class Hub {
     for (const c of this.conns) c.sock.close(1012, 'restarting');
   }
 
+  /** How many pages have someone on them right now. */
+  get roomCount(): number {
+    return this.rooms.size;
+  }
+
   get surfers(): number {
     return this.conns.size;
   }
@@ -89,8 +99,10 @@ export class Hub {
   connect(sock: Sock, city?: string): { onMessage: (raw: string) => void; onClose: () => void } {
     const conn: Conn = { sock, id: token(6), clientId: '', slug: null, visitor: null, city, lastSign: 0, lastSnow: 0, lastWish: 0, sparkles: [] };
     this.conns.add(conn);
+    this.proof?.count('wsConnections');
     return {
       onMessage: (raw) => {
+        this.proof?.count('wsMessages');
         let msg: ClientMsg;
         try {
           msg = JSON.parse(raw);
@@ -196,6 +208,7 @@ export class Hub {
       guestbook,
       surfers: this.surfers,
     });
+    this.proof?.record('join', slug, { n: set.size, city: c.city });
     this.toRoom(slug, { t: 'presence', joined: c.visitor }, c);
     this.toRoom(slug, { t: 'hits', hits }, c);
     if (!page.wrapped) {
@@ -230,6 +243,8 @@ export class Hub {
     await this.store.sign(entry);
     this.send(c, { t: 'signed', ok: true });
     this.toRoom(slug, { t: 'guestbook', entry });
+    this.proof?.count('guestbookSigns');
+    this.proof?.record('sign', slug);
   }
 
   private snowball(c: Conn, to: string): void {
@@ -240,6 +255,7 @@ export class Hub {
     if (t - c.lastSnow < SNOW_GAP_MS) return;
     c.lastSnow = t;
     this.toRoom(c.slug, { t: 'snowball', from: c.id, fromName: c.visitor.name, to });
+    this.proof?.record('snowball', c.slug);
   }
 
   private sparkle(c: Conn, x: number, y: number): void {
@@ -255,6 +271,8 @@ export class Hub {
 
   /** Tells a page's room it just got unwrapped, so visitors reload it. */
   unwrapped(slug: string): void {
+    this.proof?.count('unwraps');
+    this.proof?.record('unwrap', slug, { n: this.rooms.get(slug)?.size ?? 0 });
     this.toRoom(slug, { t: 'unwrapped' });
     this.broadcastWishlist(slug);
   }
@@ -315,6 +333,7 @@ export class Hub {
         if (!verdict.ok) return this.wished(c, false, verdict.reason ?? 'That wish did not pass the check.');
         const wish: Wish = { id: token(6), text, createdAt: new Date(t).toISOString(), claim: null };
         list.push(wish);
+        this.proof?.record('wish', page.slug);
         break;
       }
       case 'remove': {
@@ -332,6 +351,8 @@ export class Hub {
         if (!w) return this.wished(c, false, 'That wish is gone.');
         if (w.claim) return this.wished(c, false, w.claim.clientId === c.clientId ? 'You already have this one.' : 'Too slow! Someone just claimed it.');
         w.claim = { clientId: c.clientId, name: c.visitor.name, avatar: c.visitor.avatar, at: new Date(t).toISOString() };
+        this.proof?.count('wishesClaimed');
+        this.proof?.record('claim', page.slug);
         break;
       }
       case 'unclaim': {
@@ -369,6 +390,7 @@ export class Hub {
       if (before === false && now) {
         this.broadcastWishlist(slug);
         this.toRoom(slug, { t: 'revealed' });
+        this.proof?.record('reveal', slug, { n: this.rooms.get(slug)?.size });
       }
     }
     for (const slug of this.revealSent.keys()) if (!this.rooms.has(slug)) this.revealSent.delete(slug);
@@ -376,6 +398,7 @@ export class Hub {
 
   /** Tells a page's room the page is gone. */
   deleted(slug: string): void {
+    this.proof?.record('delete', null);
     this.toRoom(slug, { t: 'deleted' });
   }
 

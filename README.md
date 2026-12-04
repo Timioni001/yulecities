@@ -24,9 +24,11 @@ The fun parts only work if someone neutral keeps score. In YuleCities that refer
 
 ## Netlify primitives used
 
-- **Netlify Server:** HTTP API, server-sent events for the streaming builder, WebSockets for every live room, the request geo context for "from London" in Who's here, and `onShutdown` to flush hit counts.
+- **Netlify Server:** HTTP API, server-sent events for the streaming builder, WebSockets for every live room, and `getContext()` for the visitor city in Who's here plus the region, deploy and request id. Lifecycle hooks: `onStart` marks when the instance is ready, `onHealthCheck` reports open sockets, rooms and pages to the platform every 5 seconds, and `onShutdown` flushes hit counts and closes sockets on a deploy.
 - **Netlify Blobs:** pages, guestbooks and wishlists. The server keeps a memory cache and writes through.
 - **Netlify AI Gateway:** the page writer and the moderation check. The model writes validated JSON blocks, never HTML. A template writer fills in if the model is off or slow, so the demo never breaks.
+
+**See it live at [/proof](https://yulecities.netlify.app/proof).** Every number on that page comes from the running server through `GET /api/proof`: open sockets, rooms, pages in Blobs, blob reads and writes, health checks answered, what `getContext()` saw for your request, and a feed of what the server just decided (page addresses only, never names, wishes or keys).
 
 ## What is in it
 
@@ -60,6 +62,7 @@ Vite 8, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Sonner, Vaul, Luc
 | `/ring` | Every page on the ring. Search, filter by neighborhood, sort by live, hits or newest |
 | `/tour` | The webring tour: auto-surfs the ring, one page every 9 seconds |
 | `/about` | How it works, what is live, safety and FAQ |
+| `/proof` | Live proof: real numbers from the running Netlify Server, the primitives in use with links to the source, and a live event feed |
 | `/console` | Builder console: every page you made or unwrapped, live stats, gift and public links, a printable QR gift card, edit while wrapped, delete, and manage links to move a page to another device |
 
 ## Deploy to Netlify

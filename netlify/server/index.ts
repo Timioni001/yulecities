@@ -10,11 +10,29 @@
 // event (docs.netlify.com/build/server/api). Visitor cities come from
 // getContext().geo.
 
-import { getContext, onShutdown, type Config } from '@netlify/server';
+import { getContext, onHealthCheck, onShutdown, onStart, type Config } from '@netlify/server';
 import { createApp } from '../../server/app.ts';
 
-const { server, shutdown } = await createApp({
+const { server, shutdown, proof, hub, store } = await createApp({
   env: process.env,
+  // What Netlify knows about this request, shown on /proof. No IP addresses.
+  context: () => {
+    try {
+      const ctx = getContext();
+      return {
+        region: ctx?.server?.region,
+        deployId: ctx?.deploy?.id,
+        deployContext: ctx?.deploy?.context,
+        published: ctx?.deploy?.published,
+        requestId: ctx?.requestId,
+        siteName: ctx?.site?.name,
+        city: ctx?.geo?.city,
+        country: ctx?.geo?.country?.name,
+      };
+    } catch {
+      return {};
+    }
+  },
   geo: () => {
     try {
       const ctx = getContext();
@@ -24,6 +42,26 @@ const { server, shutdown } = await createApp({
     }
   },
 });
+
+// Runs after this file loads and before the instance takes traffic. The
+// store is already loaded from Netlify Blobs by then, so the first visitor
+// never waits on a cold read.
+onStart(() => {
+  proof.markStarted();
+});
+
+// Tells the platform how busy this instance is, in terms only we know about:
+// open sockets and live rooms. Shown on /proof as "health checks answered".
+onHealthCheck(
+  () => {
+    proof.markHealth();
+    return {
+      utilization: { sockets: Math.min(1, hub.surfers / 2000) },
+      namedMetrics: { sockets: hub.surfers, rooms: hub.roomCount, pages: store.size },
+    };
+  },
+  { interval: 5_000 },
+);
 
 onShutdown(async () => {
   // Write pending hit counts, then close sockets with 1012 so clients

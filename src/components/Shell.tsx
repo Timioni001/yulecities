@@ -47,6 +47,7 @@ const LINKS = [
   { to: '/tour', label: copy.nav.tour, name: 'tour' },
   { to: '/about', label: copy.nav.about, name: 'about' },
   { to: '/console', label: copy.nav.console, name: 'console' },
+  { to: '/proof', label: copy.nav.proof, name: 'proof' },
 ] as const;
 
 function NavLink({ to, label, active, onGo, className }: { to: string; label: string; active?: boolean; onGo?: () => void; className?: string }) {
@@ -120,7 +121,7 @@ export function TopBar({ right, minimal }: { right?: ReactNode; minimal?: boolea
 
 export function Footer() {
   const cols = [
-    { h: 'Make', links: [{ to: '/make', l: 'Make a page' }, { to: '/console', l: 'My pages' }, { to: '/about', l: 'How it works' }] },
+    { h: 'Make', links: [{ to: '/make', l: 'Make a page' }, { to: '/console', l: 'My pages' }, { to: '/about', l: 'How it works' }, { to: '/proof', l: 'Live proof' }] },
     { h: 'Surf', links: [{ to: '/ring', l: 'The Ring' }, { to: '/tour', l: 'Webring tour' }, { to: '/~netlify', l: '25M Builders' }] },
   ];
   return (

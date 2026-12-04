@@ -202,6 +202,56 @@ export type ServerMsg =
   | { t: 'error'; message: string }
   | { t: 'pong' };
 
+// ---------------------------------------------------------------------------
+// The /proof page: what this Netlify Server instance has done since it started.
+
+export type ProofEventType = 'join' | 'sign' | 'claim' | 'wish' | 'reveal' | 'unwrap' | 'wrap' | 'build' | 'snowball' | 'delete';
+
+export interface ProofEvent {
+  id: number;
+  type: ProofEventType;
+  /** A public page address, or null when the event has none. */
+  slug: string | null;
+  at: string;
+  /** How many times this happened in a row (folded together). */
+  count: number;
+  /** Room size, when it matters (watchers at an unwrap). */
+  n?: number;
+  city?: string;
+}
+
+export interface ProofCounters {
+  httpRequests: number;
+  wsConnections: number;
+  wsMessages: number;
+  sseStreams: number;
+  sseEvents: number;
+  blobReads: number;
+  blobWrites: number;
+  healthChecks: number;
+  wishesClaimed: number;
+  guestbookSigns: number;
+  unwraps: number;
+}
+
+export interface ProofView {
+  now: string;
+  bootedAt: string;
+  /** When Netlify Server's onStart hook ran, if it did. */
+  startedAt: string | null;
+  lastHealthAt: string | null;
+  node: string;
+  persistence: 'netlify-blobs' | 'memory';
+  ai: boolean;
+  pages: number;
+  sockets: number;
+  rooms: number;
+  counters: ProofCounters;
+  events: ProofEvent[];
+  /** What Netlify's request context said about this very request. */
+  request: { region?: string; deployId?: string; deployContext?: string; published?: boolean; requestId?: string; siteName?: string; city?: string; country?: string };
+}
+
 /** Server-sent events while a page builds. */
 export type BuildEvent =
   | { type: 'block'; key: BlockKey; value: Blocks[BlockKey] }
