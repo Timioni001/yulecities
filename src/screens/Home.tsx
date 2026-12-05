@@ -374,7 +374,7 @@ function TourPeek({ pages }: { pages: RingEntry[] }) {
       <BrowserFrame address={page ? `yulecities / ~${page.slug}` : 'yulecities / tour'} className="transition-transform duration-500 ease-[var(--ease-out)] group-hover:-rotate-[0.6deg]">
         {page ? (
           <Scaled height={340}>
-            <RetroPage name={page.name} from={page.from} hood={page.neighborhood} palette={page.palette} stamps={page.stamps} tune={page.tune} blocks={page.blocks} hits={page.hits} mode="live" />
+            <RetroPage name={page.name} from={page.from} hood={page.neighborhood} palette={page.palette} design={page.design} stamps={page.stamps} tune={page.tune} blocks={page.blocks} hits={page.hits} mode="live" />
           </Scaled>
         ) : (
           <div className="h-[340px] animate-pulse bg-bg-2" />

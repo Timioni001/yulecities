@@ -113,7 +113,7 @@ export function Tour() {
           <AnimatePresence mode="wait">
             {page ? (
               <motion.div key={page.slug} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="min-h-full">
-                <RetroPage name={page.name} from={page.from} hood={page.neighborhood} palette={page.palette} stamps={page.stamps} tune={page.tune} blocks={page.blocks} hits={page.hits} updatedAt={page.openedAt ?? page.createdAt} mode="live" className="min-h-full" />
+                <RetroPage name={page.name} from={page.from} hood={page.neighborhood} palette={page.palette} design={page.design} stamps={page.stamps} tune={page.tune} blocks={page.blocks} hits={page.hits} updatedAt={page.openedAt ?? page.createdAt} mode="live" className="min-h-full" />
               </motion.div>
             ) : (
               <motion.div key="loading" className="grid h-full place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>

@@ -2,6 +2,7 @@
 // are a few thousand at most) and written to Netlify Blobs straight away.
 // Hit counts are batched for one second, then written.
 
+import { HOOD_META } from '../shared/hoods.ts';
 import { orderRing } from '../shared/ring.ts';
 import type { Draft, GuestbookEntry, OpenView, Page, PageView, RingEntry } from '../shared/types.ts';
 import type { KV } from './kv.ts';
@@ -68,6 +69,7 @@ export class Store {
       occasion: draft.brief.occasion,
       brief: draft.brief,
       blocks: draft.blocks,
+      design: draft.design,
       stamps: draft.stamps,
       palette: draft.palette,
       tune: draft.tune,
@@ -106,6 +108,7 @@ export class Store {
       occasion: draft.brief.occasion,
       brief: draft.brief,
       blocks: draft.blocks,
+      design: draft.design,
       stamps: draft.stamps,
       palette: draft.palette,
       tune: draft.tune,
@@ -163,7 +166,7 @@ export class Store {
         from: page.from,
         neighborhood: page.neighborhood,
         occasion: page.occasion,
-        palette: page.palette,
+        palette: publicPalette(page),
         opensAt: page.opensAt,
         createdAt: page.createdAt,
         hits: page.hits,
@@ -180,7 +183,7 @@ export class Store {
         name: p.name,
         title: p.wrapped ? 'Under Construction' : p.blocks.title,
         neighborhood: p.neighborhood,
-        palette: p.palette,
+        palette: publicPalette(p),
         wrapped: p.wrapped,
         hits: p.hits,
         createdAt: p.createdAt,
@@ -228,4 +231,9 @@ export class Store {
     if (book.length > GUESTBOOK_MAX) book.length = GUESTBOOK_MAX;
     await this.kv.set(`guestbook/${entry.slug}`, book);
   }
+}
+
+/** A designed page has no named palette, so boxes and ring cards use its neighborhood's. */
+function publicPalette(p: Page): string {
+  return p.palette === 'custom' ? HOOD_META[p.neighborhood].palettes[0] : p.palette;
 }

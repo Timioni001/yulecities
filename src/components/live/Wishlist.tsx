@@ -7,6 +7,7 @@ import { celebrate } from '../../lib/confetti.ts';
 import { copy } from '../../lib/copy.ts';
 import { onRoomEvent, room, useRoom } from '../../lib/net.ts';
 import { AvatarArt } from '../../retro/pixels.tsx';
+import type { WishView } from '../../../shared/types.ts';
 
 const w = copy.wish;
 const WISH_MAX = 12;
@@ -82,8 +83,9 @@ export function Wishlist({ name, owner }: { name: string; owner: boolean }) {
               <span className="y-wish-box" aria-hidden="true">
                 {x.claimed ? '✓' : ''}
               </span>
-              <span className="min-w-0 flex-1" style={{ fontFamily: '"Comic Sans MS", "Comic Neue", cursive', textDecoration: x.claimed && !owner && !x.mine ? 'line-through' : undefined }}>
-                {x.text}
+              <span className="min-w-0 flex-1">
+                <span style={{ fontFamily: '"Comic Sans MS", "Comic Neue", cursive', textDecoration: x.claimed && !owner && !x.mine ? 'line-through' : undefined }}>{x.text}</span>
+                {x.product ? <ProductCard product={x.product} buy={x.mine} /> : null}
               </span>
               {x.by ? (
                 <span className="y-small flex items-center gap-1 font-bold">
@@ -147,7 +149,7 @@ export function Wishlist({ name, owner }: { name: string; owner: boolean }) {
                 });
               }}
             >
-              <input className="y-input min-w-0 flex-1" maxLength={60} value={text} onChange={(e) => setText(e.target.value)} placeholder={w.addPh} aria-label={w.addPh} />
+              <input className="y-input min-w-0 flex-1" maxLength={600} value={text} onChange={(e) => setText(e.target.value)} placeholder={w.addPh} aria-label={w.addPh} />
               <button type="submit" className="y-btn" disabled={busy || text.trim().length < 2}>
                 {w.add}
               </button>
@@ -168,5 +170,27 @@ export function Wishlist({ name, owner }: { name: string; owner: boolean }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A shop link on a wish: picture, name, price and shop. The claimer gets a Buy button. */
+function ProductCard({ product, buy }: { product: NonNullable<WishView['product']>; buy: boolean }) {
+  const [img, setImg] = useState(true);
+  const src = product.image ? `/.netlify/images?url=${encodeURIComponent(product.image)}&w=112&h=112&fit=cover` : null;
+  return (
+    <span className="y-product mt-1.5 flex items-center gap-2" style={{ fontFamily: 'var(--y-body-font, inherit)', textDecoration: 'none' }}>
+      {src && img ? <img src={src} alt="" width={56} height={56} loading="lazy" referrerPolicy="no-referrer" onError={() => setImg(false)} className="y-product-img" /> : null}
+      <span className="flex min-w-0 flex-col">
+        {product.title ? <span className="y-small line-clamp-2 font-bold">{product.title}</span> : null}
+        <span className="y-small">
+          {product.price ? <b className="num">{product.price}</b> : null}
+          {product.price ? ' · ' : null}
+          {product.site}
+        </span>
+        <a href={product.url} target="_blank" rel="noopener noreferrer nofollow" className={buy ? 'y-btn y-btn-sm mt-1 self-start' : 'y-small'}>
+          {buy ? w.buy(product.site) : w.seeIt}
+        </a>
+      </span>
+    </span>
   );
 }

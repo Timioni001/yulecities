@@ -14,7 +14,7 @@ const kv = new MemoryKV();
 
 beforeAll(async () => {
   const env = { YULE_DISABLE_AI: '1' };
-  app = await createApp({ env, kv, generator: createGenerator({ env, log: () => {}, paceMs: 0 }), geo: () => ({ city: 'London' }) });
+  app = await createApp({ env, kv, generator: createGenerator({ env, log: () => {}, paceMs: 0 }), geo: () => ({ city: 'London' }), products: async (url) => ({ url, site: 'toys.example', title: 'Wooden train set', price: '$20.00' }) });
   await new Promise<void>((r) => app.server.listen(0, r));
   const port = (app.server.address() as AddressInfo).port;
   base = `http://127.0.0.1:${port}`;
@@ -211,6 +211,12 @@ describe('yulecities server', () => {
     owner.ws.send(JSON.stringify({ t: 'wish', op: 'add', text: 'A record player' }));
     const added = await sam.until('wishlist', (m) => m.list.wishes.length === 1);
     const id = added.list.wishes[0].id;
+
+    // A pasted shop link becomes a product card; the link is fine, the words are still checked.
+    await new Promise((r) => setTimeout(r, 650));
+    owner.ws.send(JSON.stringify({ t: 'wish', op: 'add', text: 'https://toys.example/train?id=4' }));
+    const linked = await sam.until('wishlist', (m) => m.list.wishes.length === 2);
+    expect(linked.list.wishes[1]).toMatchObject({ text: 'Wooden train set', product: { url: 'https://toys.example/train?id=4', site: 'toys.example', price: '$20.00' } });
 
     // Amy claims first; Sam is too slow; the owner sees it claimed but not by whom.
     await new Promise((r) => setTimeout(r, 650));

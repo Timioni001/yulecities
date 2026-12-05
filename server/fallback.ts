@@ -2,7 +2,9 @@
 // slow or broken, and it writes every seed page, so a demo never breaks.
 // Same brief in, same page out.
 
+import { designSchema, type BodyFont, type Design, type Extra, type HeadFont } from '../shared/design.ts';
 import { HOOD_META, type Hood, type Stamp } from '../shared/hoods.ts';
+import { PALETTES } from '../shared/palettes.ts';
 import { OCCASION_META, occasionOf, type Occasion } from '../shared/occasions.ts';
 import type { BlockKey, Blocks, Brief } from '../shared/types.ts';
 import { hash, pick, seeded } from './util.ts';
@@ -180,4 +182,44 @@ export function templateArt(brief: Brief): { palette: string; stamps: Stamp[] } 
 /** One block, regenerated with a fresh salt. */
 export function templateBlock<K extends BlockKey>(brief: Brief, key: K, salt: number): Blocks[K] {
   return templateBlocks(brief, salt)[key];
+}
+
+const HOOD_FONTS: Record<Hood, [HeadFont, BodyFont]> = {
+  fireplace: ['georgia', 'times'],
+  snowfield: ['georgia', 'verdana'],
+  tinsel: ['comic', 'verdana'],
+  gingerbread: ['comic', 'georgia'],
+  workshop: ['pixel', 'courier'],
+  aurora: ['script', 'georgia'],
+};
+
+const FACT_LABELS = ['Hours spent on {love}', '{love} level', 'Times said "just one more" ({love})', '{love} rank worldwide'];
+const FACT_VALUES = ['9,001', 'OVER 9000', 'Expert', '#1', 'Infinity', 'Legendary', 'Too many'];
+
+/** A design picked from the brief: one of the hood's palettes, fonts, a layout and a couple of extras. */
+export function templateDesign(brief: Brief, salt = 0): Design {
+  const rnd = seeded(hash(`design|${brief.name}|${brief.hood}|${brief.loves.join(',')}|${salt}`));
+  const pal = PALETTES[pick(rnd, HOOD_META[brief.hood].palettes)];
+  const [headFont, bodyFont] = HOOD_FONTS[brief.hood];
+  const loves = brief.loves.length ? brief.loves : ['the holidays'];
+  const extras: Extra[] = [
+    {
+      kind: 'facts',
+      title: `${brief.name} by the numbers`,
+      items: loves.slice(0, 4).map((love, i) => ({ label: cap(FACT_LABELS[i % FACT_LABELS.length].replace('{love}', love)), value: pick(rnd, FACT_VALUES) })),
+    },
+  ];
+  if (brief.joke) extras.push({ kind: 'quote', text: brief.joke, by: brief.from ? `as ${brief.from} would say` : 'everyone who knows them' });
+  else extras.push({ kind: 'shrine', title: `A shrine to ${loves[0]}`, text: `This corner of the web is dedicated to ${loves[0]}. Light a candle and pay your respects.` });
+  const layout = pick(rnd, ['classic', 'sidebar', 'scrapbook', 'single'] as const);
+  return designSchema.parse({
+    colors: { bg: pal.bg, pattern: pal.fg, panel: pal.panel, panelInk: pal.panelInk, ink: pal.ink, head: pal.head, link: pal.link, accent: pal.accent, border: pal.border },
+    motif: pal.motif,
+    headFont,
+    bodyFont,
+    layout,
+    panel: pick(rnd, ['ridge', 'dashed', 'double', 'ridge'] as const),
+    order: rnd() < 0.5 ? ['welcome', 'x0', 'about', 'top5', 'x1', 'coolLinks'] : ['welcome', 'about', 'x0', 'top5', 'coolLinks', 'x1'],
+    extras,
+  });
 }

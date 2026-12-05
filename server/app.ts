@@ -7,12 +7,14 @@ import { TUNES, type Tune } from '../shared/hoods.ts';
 import { neighbors } from '../shared/ring.ts';
 import { occasionOf } from '../shared/occasions.ts';
 import { BLOCK_ORDER, type BlockKey, type BuildEvent, type Draft, type ManageView, type Page, type ProofView } from '../shared/types.ts';
+import { designText } from '../shared/design.ts';
 import { blocksSchema, briefSchema, cleanText, draftSchema } from '../shared/validate.ts';
 import { createGenerator, type Generator } from './generate.ts';
 import { createKV, type KV } from './kv.ts';
 import { Proof } from './proof.ts';
 import { createModerator, type Moderator } from './moderate.ts';
 import { Hub } from './rooms.ts';
+import { lookupProduct, type ProductLookup } from './product.ts';
 import { seedAndMigrate } from './seed.ts';
 import { Store } from './store.ts';
 import { checkSlug, isSlug } from './util.ts';
@@ -29,6 +31,8 @@ export interface AppOptions {
   context?: () => ProofView['request'];
   /** How often to ping sockets and drop the ones that stopped answering. */
   heartbeatMs?: number;
+  /** Reads shop links on wishes. Tests pass a fake. */
+  products?: ProductLookup;
 }
 
 const BODY_MAX = 24_000;
@@ -88,7 +92,7 @@ export async function createApp(o: AppOptions = {}) {
   const generator = o.generator ?? createGenerator({ env, log });
   const moderator = o.moderator ?? createModerator(env, log);
   log(`generator: ${generator.ai ? `claude (${env.YULE_MODEL || 'claude-sonnet-5-5'})` : 'templates only'}`);
-  const hub = new Hub({ store, moderator, log, proof });
+  const hub = new Hub({ store, moderator, log, proof, products: o.products ?? lookupProduct });
   hub.start();
   const geo = o.geo ?? ((): { city?: string; ip?: string } => ({}));
 
@@ -110,7 +114,7 @@ export async function createApp(o: AppOptions = {}) {
 
   const pageText = (d: Draft) => {
     const b = d.blocks;
-    return [d.brief.name, d.brief.from, b.title, b.marquee, b.welcome, ...b.about, ...b.top5, ...b.coolLinks.flatMap((l) => [l.label, l.blurb]), b.guestbookPrompt, d.hiddenNote].join('\n');
+    return [d.brief.name, d.brief.from, b.title, b.marquee, b.welcome, ...b.about, ...b.top5, ...b.coolLinks.flatMap((l) => [l.label, l.blurb]), b.guestbookPrompt, d.hiddenNote, ...designText(d.design)].join('\n');
   };
 
   const manageView = async (page: Page, role: 'maker' | 'owner'): Promise<ManageView> => {
@@ -137,7 +141,7 @@ export async function createApp(o: AppOptions = {}) {
       giftKey: maker && page.wrapped ? page.giftKey : undefined,
       draft:
         maker && page.wrapped && page.brief
-          ? { brief: page.brief, blocks: page.blocks, palette: page.palette, stamps: page.stamps, tune: page.tune, hiddenNote: page.hiddenNote, opensAt: page.opensAt }
+          ? { brief: page.brief, blocks: page.blocks, palette: page.palette, stamps: page.stamps, tune: page.tune, hiddenNote: page.hiddenNote, opensAt: page.opensAt, design: page.design }
           : undefined,
       canEdit: maker && page.wrapped && !!page.brief,
       canDelete: role === 'owner' || page.wrapped,
@@ -242,9 +246,10 @@ export async function createApp(o: AppOptions = {}) {
       const body = (await readJson(req)) as { brief?: unknown; key?: unknown; blocks?: unknown; salt?: unknown };
       const brief = briefSchema.safeParse(body.brief);
       const blocks = blocksSchema.safeParse(body.blocks);
-      const key = body.key as BlockKey;
-      if (!brief.success || !blocks.success || !BLOCK_ORDER.includes(key)) throw new HttpError(400, 'Check the page');
+      const key = body.key as BlockKey | 'design';
+      if (!brief.success || !blocks.success || (key !== 'design' && !BLOCK_ORDER.includes(key))) throw new HttpError(400, 'Check the page');
       const salt = typeof body.salt === 'number' ? body.salt : Math.floor(Math.random() * 1e6);
+      if (key === 'design') return json(res, 200, { value: await generator.regenDesign(brief.data, blocks.data, salt) });
       return json(res, 200, { value: await generator.regen(brief.data, key, blocks.data, salt) });
     }
 

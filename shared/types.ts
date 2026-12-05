@@ -1,5 +1,6 @@
 // Shared between the Netlify Server and the browser.
 import type { Avatar, Hood, Stamp, Tune } from './hoods.ts';
+import type { Design } from './design.ts';
 import type { Occasion } from './occasions.ts';
 
 export interface Blocks {
@@ -36,6 +37,8 @@ export interface Draft {
   opensAt: string | null;
   /** A custom address, picked by the giver. */
   slug?: string;
+  /** The writer's design for this person. Used when palette is "custom". */
+  design?: Design;
 }
 
 /** Stored page. giftKey, editKey and ownerToken never leave the server, except to the person they belong to. */
@@ -48,6 +51,7 @@ export interface Page {
   /** The writer's brief, so the maker can edit the page while it is wrapped. */
   brief?: Brief;
   blocks: Blocks;
+  design?: Design;
   stamps: Stamp[];
   palette: string;
   tune: Tune;
@@ -86,9 +90,19 @@ export interface WrappedView {
 export type OpenView = Omit<Page, 'giftKey' | 'ownerToken' | 'editKey' | 'hiddenNote' | 'wrapped' | 'brief' | 'seeded' | 'wishlist'> & { wrapped: false };
 
 /** Stored wish. The claimer's device id never leaves the server. */
+/** A real item from a shop page, read by the server from the link. */
+export interface Product {
+  url: string;
+  site: string;
+  title?: string;
+  image?: string;
+  price?: string;
+}
+
 export interface Wish {
   id: string;
   text: string;
+  product?: Product;
   createdAt: string;
   claim: { clientId: string; name: string; avatar: Avatar; at: string } | null;
 }
@@ -97,6 +111,7 @@ export interface Wish {
 export interface WishView {
   id: string;
   text: string;
+  product?: Product;
   claimed: boolean;
   mine: boolean;
   by?: { name: string; avatar: Avatar };
@@ -256,5 +271,6 @@ export interface ProofView {
 export type BuildEvent =
   | { type: 'block'; key: BlockKey; value: Blocks[BlockKey] }
   | { type: 'art'; palette: string; stamps: Stamp[] }
-  | { type: 'done'; blocks: Blocks; palette: string; stamps: Stamp[]; source: 'ai' | 'template' }
+  | { type: 'design'; design: Design }
+  | { type: 'done'; blocks: Blocks; palette: string; stamps: Stamp[]; design: Design; source: 'ai' | 'template' }
   | { type: 'error'; message: string };

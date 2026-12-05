@@ -306,6 +306,7 @@ function OpenPage({ page, ring, owner, hits, reveal, onTune }: { page: OpenView;
           hood={page.neighborhood}
           occasion={page.occasion}
           palette={page.palette}
+          design={page.design}
           stamps={page.stamps}
           tune={page.tune}
           blocks={page.blocks}

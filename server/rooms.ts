@@ -3,8 +3,9 @@
 // page, the maker) still count as people surfing the ring.
 
 import { AVATARS, type Avatar } from '../shared/hoods.ts';
-import type { ClientMsg, GuestbookEntry, Page, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
+import type { ClientMsg, GuestbookEntry, Page, Product, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
 import { cleanText } from '../shared/validate.ts';
+import { splitLink, type ProductLookup } from './product.ts';
 import type { Moderator } from './moderate.ts';
 import type { Proof } from './proof.ts';
 import type { Store } from './store.ts';
@@ -35,6 +36,8 @@ export interface HubOptions {
   now?: () => number;
   /** Optional logbook for the /proof page. */
   proof?: Proof;
+  /** Reads shop links on wishes. Without it, a link is stored as a plain link. */
+  products?: ProductLookup;
 }
 
 const HIT_DEDUPE_MS = 10 * 60_000;
@@ -59,9 +62,11 @@ export class Hub {
   private log: (m: string) => void;
   private now: () => number;
   private proof?: Proof;
+  private products?: ProductLookup;
 
   constructor(o: HubOptions) {
     this.proof = o.proof;
+    this.products = o.products;
     this.store = o.store;
     this.moderator = o.moderator;
     this.log = o.log ?? (() => {});
@@ -293,6 +298,7 @@ export class Hub {
       wishes: (page.wishlist ?? []).map((w) => ({
         id: w.id,
         text: w.text,
+        product: w.product,
         claimed: !!w.claim,
         mine: !!w.claim && !!c && w.claim.clientId === c.clientId,
         by: revealed && w.claim ? { name: w.claim.name, avatar: w.claim.avatar } : undefined,
@@ -327,11 +333,20 @@ export class Hub {
       case 'add': {
         if (!owner) return this.wished(c, false, 'Only the page owner can add wishes.');
         if (list.length >= WISH_MAX) return this.wished(c, false, `That is ${WISH_MAX} wishes already. Remove one first.`);
-        const text = cleanText(msg.text, WISH_TEXT_MAX);
+        const { url, rest } = splitLink(String(msg.text ?? '').slice(0, 800));
+        let product: Product | undefined;
+        if (url) {
+          const site = new URL(url).hostname.replace(/^www\./, '');
+          product = this.products ? await this.products(url).catch(() => ({ url, site })) : { url, site };
+        }
+        const text = cleanText(rest, WISH_TEXT_MAX) || cleanText(product?.title ?? '', WISH_TEXT_MAX) || (product ? `Something from ${product.site}` : '');
         if (text.length < 2) return this.wished(c, false, 'Write a little more.');
-        const verdict = await this.moderator.check(text, 'wish');
+        // The link itself is fine here; the words still get checked. Shop names like "etsy.com" are not links.
+        const words = [text, product?.title].filter(Boolean).join(' / ').replace(/\b[\w-]+(\.[\w-]+)*\.(com|net|org|io|xyz|ru|ly|gg|me|co|uk|de|fr|shop|store)\b/gi, '');
+        const verdict = await this.moderator.check(words, 'wish');
         if (!verdict.ok) return this.wished(c, false, verdict.reason ?? 'That wish did not pass the check.');
-        const wish: Wish = { id: token(6), text, createdAt: new Date(t).toISOString(), claim: null };
+        if (list.length >= WISH_MAX) return this.wished(c, false, `That is ${WISH_MAX} wishes already. Remove one first.`);
+        const wish: Wish = { id: token(6), text, ...(product ? { product } : {}), createdAt: new Date(t).toISOString(), claim: null };
         list.push(wish);
         this.proof?.record('wish', page.slug);
         break;

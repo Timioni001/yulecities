@@ -227,7 +227,7 @@
   background-color: var(--y-bg);
   background-image: var(--y-tile);
   color: var(--y-ink);
-  font-family: "Times New Roman", Times, serif;
+  font-family: var(--y-body-font, "Times New Roman", Times, serif);
   font-size: 17px;
   line-height: 1.4;
   -webkit-font-smoothing: auto;
@@ -602,4 +602,48 @@
    main button. Only applies when the badge is on the page. */
 body:has(#nl-badge-frame) .pb-safe {
   padding-bottom: calc(max(env(safe-area-inset-bottom), 12px) + 64px);
+}
+
+/* Pages the writer designed: layouts, panel styles and extra sections. */
+.y2k.y-designed { font-family: var(--y-body-font); }
+.y2k .y-sections { display: grid; gap: 12px; align-items: start; }
+.y2k .y-sections.lay-classic { grid-template-columns: 3fr 2fr; }
+.y2k .y-sections .y-wide { grid-column: 1 / -1; }
+.y2k .y-sections.lay-single { grid-template-columns: minmax(0, 1fr); max-width: 600px; margin: 0 auto; }
+.y2k .y-sections.lay-sidebar { grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); }
+.y2k .y-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.y2k .y-sections.lay-scrapbook { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; grid-auto-flow: row dense; align-items: start; padding: 6px; }
+.y2k .lay-scrapbook > .y-panel { box-shadow: 4px 6px 0 rgb(0 0 0 / 0.35); }
+.y2k .lay-scrapbook > .y-panel:nth-child(odd) { transform: rotate(-1.2deg); }
+.y2k .lay-scrapbook > .y-panel:nth-child(even) { transform: rotate(1deg); }
+.y2k[data-panel='dashed'] .y-panel { border: 3px dashed var(--y-border); }
+.y2k[data-panel='double'] .y-panel { border: 6px double var(--y-border); }
+.y2k[data-panel='glow'] .y-panel { border: 2px solid var(--y-accent); box-shadow: 0 0 14px var(--y-accent); }
+.y2k .y-now { display: flex; gap: 12px; align-items: center; }
+.y2k .y-disc { flex: none; width: 54px; height: 54px; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 3px, #2a2a2a 3px 5px); position: relative; border: 2px solid var(--y-border); }
+.y2k .y-disc::after { content: ''; position: absolute; inset: 19px; border-radius: 50%; background: var(--y-accent); }
+.y2k .y-quote { font-size: 1.15em; font-style: italic; margin: 0; }
+.y2k .y-quote + .y-small { margin-top: 6px; }
+.y2k .y-facts { width: 100%; border-collapse: collapse; }
+.y2k .y-facts td { padding: 3px 0; border-bottom: 1px dotted var(--y-border); }
+.y2k .y-facts td + td { text-align: right; font-weight: 700; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.y2k .y-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 3px solid var(--y-accent); }
+.y2k .y-timeline li { margin: 0 0 8px; }
+.y2k .y-timeline b { display: block; font-size: 0.85em; color: var(--y-link); }
+.y2k .y-shrine { text-align: center; }
+.y2k .y-shrine .y-candles { letter-spacing: 6px; color: var(--y-accent); }
+@media (max-width: 640px) {
+  .y2k .y-sections.lay-classic,
+  .y2k .y-sections.lay-sidebar,
+  .y2k .y-sections.lay-scrapbook { grid-template-columns: minmax(0, 1fr); }
+  .y2k .lay-scrapbook > .y-panel:nth-child(n) { transform: none; }
+}
+
+.y2k .y-product-img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: cover;
+  border: 2px solid var(--y-border);
+  background: var(--y-panel);
 }

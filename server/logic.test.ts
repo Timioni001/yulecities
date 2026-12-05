@@ -3,7 +3,7 @@ import { neighbors, orderRing, randomOther } from '../shared/ring.ts';
 import { OCCASIONS } from '../shared/occasions.ts';
 import { BLOCK_ORDER, type Brief } from '../shared/types.ts';
 import { blocksSchema, cleanText } from '../shared/validate.ts';
-import { templateArt, templateBlocks } from './fallback.ts';
+import { templateArt, templateBlocks, templateDesign } from './fallback.ts';
 import { parseLine } from './generate.ts';
 import { localCheck } from './moderate.ts';
 import { checkSlug, isSlug, slugify } from './util.ts';
@@ -83,6 +83,16 @@ describe('template writer', () => {
 });
 
 describe('model line parser', () => {
+  it('reads a design line and a template design is always valid', () => {
+    const r = parseLine('{"key":"design","value":{"colors":{"bg":"#000000","pattern":"#111111","panel":"#222222","panelInk":"#eeeeee","ink":"#ffffff","head":"#ffcc00","link":"#88ccff","accent":"#ff0066","border":"#444444"},"motif":"stars","headFont":"impact","bodyFont":"courier","layout":"single","panel":"double","order":[],"extras":[]}}');
+    expect(r && r.key === 'design' && r.design.layout).toBe('single');
+    expect(parseLine('{"key":"design","value":{"colors":{}}}')).toBeNull();
+    for (let salt = 0; salt < 6; salt++) {
+      const d = templateDesign({ name: 'Ada', loves: ['chess', 'tea'], joke: 'Always wins', relation: 'sister', from: 'Mo', hood: 'aurora', occasion: 'birthday' }, salt);
+      expect(d.order).toHaveLength(4 + d.extras.length);
+    }
+  });
+
   it('accepts valid blocks and rejects junk', () => {
     expect(parseLine('{"key":"title","value":"Emily\'s Page"}')).toEqual({ key: 'title', value: "Emily's Page" });
     expect(parseLine('{"key":"title","value":""}')).toBeNull();

@@ -1,5 +1,6 @@
 // The HTTP side of the server. Builds stream over server-sent events.
 import type { Tune } from '../../shared/hoods.ts';
+import type { Design } from '../../shared/design.ts';
 import type { BlockKey, Blocks, Brief, BuildEvent, Draft, ManageView, PageView, RingEntry } from '../../shared/types.ts';
 import { copy } from './copy.ts';
 
@@ -38,6 +39,7 @@ export const api = {
   ring: () => call<{ ring: RingEntry[]; surfers: number; live: Record<string, number> }>('/api/ring'),
   page: (slug: string, token?: string | null) => call<PageResponse>(`/api/pages/${slug}${token ? `?token=${encodeURIComponent(token)}` : ''}`),
   regen: (brief: Brief, key: BlockKey, blocks: Blocks) => post<{ value: Blocks[BlockKey] }>('/api/regen', { brief, key, blocks }),
+  regenDesign: (brief: Brief, blocks: Blocks) => post<{ value: Design }>('/api/regen', { brief, key: 'design', blocks }),
   wrap: (draft: Draft) => post<{ slug: string; giftKey: string; editKey: string }>('/api/pages', draft),
   slug: (name: string, signal?: AbortSignal) => call<{ slug: string; available: boolean; reason?: string }>(`/api/slug?name=${encodeURIComponent(name)}`, { signal }),
   manage: (slug: string, key: string) => call<ManageView>(`/api/manage/${slug}?key=${encodeURIComponent(key)}`),

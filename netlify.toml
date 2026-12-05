@@ -11,6 +11,11 @@
   # Netlify Server needs Node 24 or later at build time.
   NODE_VERSION = "24"
 
+# Wishlist shop pictures go through the Image CDN, so visitors never load them
+# straight from the shop.
+[images]
+  remote_images = ["https://.*"]
+
 [dev]
   command = "vite"
   targetPort = 5173

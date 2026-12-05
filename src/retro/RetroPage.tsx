@@ -5,6 +5,7 @@ import { RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Hood, Stamp, Tune } from '../../shared/hoods.ts';
 import { OCCASION_META, occasionOf, type Occasion } from '../../shared/occasions.ts';
+import type { Design, Extra, SectionKey } from '../../shared/design.ts';
 import type { BlockKey, Blocks } from '../../shared/types.ts';
 import { cn } from '../lib/utils.ts';
 import { paletteStyle } from './palettes.ts';
@@ -22,6 +23,9 @@ export interface RetroPageProps {
   stamps: Stamp[];
   tune: Tune;
   blocks: Partial<Blocks>;
+  /** The writer's design. Without one the page uses the classic layout. */
+  design?: Design;
+  onDesign?: (d: Design) => void;
   mode: PageMode;
   /** Blocks that just streamed in and should type themselves. */
   fresh?: ReadonlySet<BlockKey>;
@@ -103,7 +107,12 @@ export function RetroPage(p: RetroPageProps) {
   const stampAt = (i: number, size: number) => (p.stamps[i] ? <StampArt stamp={p.stamps[i]} size={size} className="y-stamp" /> : null);
 
   return (
-    <div ref={p.innerRef} className={cn('y2k', `hood-${p.hood}`, p.className)} style={paletteStyle(p.palette, p.hood)}>
+    <div
+      ref={p.innerRef}
+      className={cn('y2k', `hood-${p.hood}`, p.palette === 'custom' && p.design && 'y-designed', p.className)}
+      style={paletteStyle(p.palette, p.hood, p.design)}
+      data-panel={p.palette === 'custom' ? p.design?.panel : undefined}
+    >
       {p.top}
       <div className="y-wrap">
         {p.name ? <OccasionBanner occasion={p.occasion} name={p.name} /> : null}
@@ -125,97 +134,7 @@ export function RetroPage(p: RetroPageProps) {
           <HitCounter hits={p.hits ?? 0} />
         </div>
 
-        <table className="y-table mt-3">
-          <tbody>
-            <tr>
-              <td style={{ width: '60%' }}>
-                <div className="y-panel y-block relative">
-                  <h2 className="y-h" style={{ color: 'inherit' }}>
-                    Welcome!!
-                  </h2>
-                  {b.welcome !== undefined ? <p className="m-0">{text('welcome', 420, true)}</p> : <Loading label="welcome" />}
-                  {redo('welcome')}
-                </div>
-              </td>
-              <td>
-                <div className="y-panel y-block relative">
-                  <h2 className="y-h" style={{ color: 'inherit' }}>
-                    About me
-                  </h2>
-                  {b.about ? <ul className="y-list">{list('about', 90)}</ul> : <Loading label="about me" />}
-                  {redo('about')}
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <hr className="y-hr" />
-
-        <table className="y-table">
-          <tbody>
-            <tr>
-              <td style={{ width: '50%' }}>
-                <div className="y-panel y-block relative">
-                  <h2 className="y-h" style={{ color: 'inherit' }}>
-                    My Top 5
-                  </h2>
-                  {b.top5 ? <ol className="y-list">{list('top5', 70)}</ol> : <Loading label="top 5" />}
-                  {redo('top5')}
-                </div>
-              </td>
-              <td>
-                <div className="y-panel y-block relative">
-                  <h2 className="y-h" style={{ color: 'inherit' }}>
-                    Cool Links
-                  </h2>
-                  {b.coolLinks ? (
-                    <ul className="y-list">
-                      {b.coolLinks.map((l, i) => (
-                        <li key={i}>
-                          {edit && p.onEdit ? (
-                            <>
-                              <span className="y-link">
-                                <EditableText
-                                  value={l.label}
-                                  max={40}
-                                  label={`link ${i + 1}`}
-                                  onChange={(x) => p.onEdit!('coolLinks', b.coolLinks!.map((c, j) => (j === i ? { ...c, label: x } : c)))}
-                                />
-                              </span>
-                              {': '}
-                              <EditableText
-                                value={l.blurb}
-                                max={90}
-                                label={`link ${i + 1} note`}
-                                onChange={(x) => p.onEdit!('coolLinks', b.coolLinks!.map((c, j) => (j === i ? { ...c, blurb: x } : c)))}
-                              />
-                            </>
-                          ) : (
-                            <>
-                              <span className="y-link">
-                                <Typed text={l.label} animate={isFresh('coolLinks')} />
-                              </span>
-                              {l.blurb ? (
-                                <>
-                                  {': '}
-                                  <Typed text={l.blurb} animate={isFresh('coolLinks')} />
-                                </>
-                              ) : null}
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <Loading label="links" />
-                  )}
-                  {redo('coolLinks')}
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <Sections p={p} text={text} list={list} redo={redo} isFresh={isFresh} />
 
         {p.stamps.length > 2 ? (
           <div className="mt-4 flex justify-center gap-4" aria-hidden="true">
@@ -268,5 +187,151 @@ export function OccasionBanner({ occasion, name }: { occasion?: Occasion; name: 
       <span>{m.banner.replace('{Name}', name)}</span>
       <span aria-hidden="true">*</span>
     </div>
+  );
+}
+
+type TextFn = (k: 'title' | 'marquee' | 'welcome' | 'guestbookPrompt', max: number, multiline?: boolean) => ReactNode;
+type ListFn = (k: 'about' | 'top5', max: number) => ReactNode;
+
+const SIDE: SectionKey[] = ['about', 'top5', 'coolLinks'];
+const WIDE_EXTRAS: Extra['kind'][] = ['quote', 'shrine', 'timeline'];
+
+/** The page body: base sections and extras, in the order and layout the writer picked. */
+function Sections({ p, text, list, redo, isFresh }: { p: RetroPageProps; text: TextFn; list: ListFn; redo: (k: BlockKey) => ReactNode; isFresh: (k: BlockKey) => boolean }) {
+  const b = p.blocks;
+  const edit = p.mode === 'edit';
+  const d = p.design;
+  const layout = d?.layout ?? 'classic';
+  const order: SectionKey[] = d?.order ?? ['welcome', 'about', 'top5', 'coolLinks'];
+
+  const setExtra = (i: number, x: Extra) => d && p.onDesign?.({ ...d, extras: d.extras.map((e, j) => (j === i ? x : e)) });
+  const ed = (value: string, max: number, label: string, set: (v: string) => void, multiline = false) =>
+    edit && p.onDesign ? <EditableText value={value} max={max} label={label} multiline={multiline} onChange={set} /> : <>{value}</>;
+
+  const panel = (key: string, title: string, body: ReactNode, opts: { wide?: boolean; redoKey?: BlockKey; className?: string } = {}) => (
+    <div key={key} className={cn('y-panel y-block relative', opts.wide && 'y-wide', opts.className)}>
+      <h2 className="y-h" style={{ color: 'inherit' }}>
+        {title}
+      </h2>
+      {body}
+      {opts.redoKey ? redo(opts.redoKey) : null}
+    </div>
+  );
+
+  const extra = (i: number) => {
+    const x = d?.extras[i];
+    if (!x) return null;
+    const wide = layout !== 'sidebar' && WIDE_EXTRAS.includes(x.kind);
+    switch (x.kind) {
+      case 'nowPlaying':
+        return panel(`x${i}`, 'Now playing', (
+          <div className="y-now">
+            <span className="y-disc" aria-hidden="true" />
+            <div className="min-w-0">
+              <b>{ed(x.title, 60, 'song', (v) => setExtra(i, { ...x, title: v }))}</b>
+              {x.artist ? <div className="y-small">by {ed(x.artist, 50, 'artist', (v) => setExtra(i, { ...x, artist: v }))}</div> : null}
+              {x.note ? <div className="y-small italic">{ed(x.note, 100, 'note', (v) => setExtra(i, { ...x, note: v }))}</div> : null}
+            </div>
+          </div>
+        ), { wide });
+      case 'quote':
+        return panel(`x${i}`, 'Words to live by', (
+          <>
+            <p className="y-quote">&ldquo;{ed(x.text, 160, 'quote', (v) => setExtra(i, { ...x, text: v }), true)}&rdquo;</p>
+            {x.by ? <p className="y-small m-0">~ {ed(x.by, 40, 'quote by', (v) => setExtra(i, { ...x, by: v }))}</p> : null}
+          </>
+        ), { wide });
+      case 'facts':
+        return panel(`x${i}`, x.title, (
+          <table className="y-facts">
+            <tbody>
+              {x.items.map((it, j) => (
+                <tr key={j}>
+                  <td>{ed(it.label, 40, `fact ${j + 1}`, (v) => setExtra(i, { ...x, items: x.items.map((y, k) => (k === j ? { ...y, label: v } : y)) }))}</td>
+                  <td>{ed(it.value, 30, `fact ${j + 1} value`, (v) => setExtra(i, { ...x, items: x.items.map((y, k) => (k === j ? { ...y, value: v } : y)) }))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ), { wide });
+      case 'timeline':
+        return panel(`x${i}`, x.title, (
+          <ul className="y-timeline">
+            {x.items.map((it, j) => (
+              <li key={j}>
+                <b>{ed(it.when, 20, `moment ${j + 1}`, (v) => setExtra(i, { ...x, items: x.items.map((y, k) => (k === j ? { ...y, when: v } : y)) }))}</b>
+                {ed(it.text, 90, `moment ${j + 1} text`, (v) => setExtra(i, { ...x, items: x.items.map((y, k) => (k === j ? { ...y, text: v } : y)) }))}
+              </li>
+            ))}
+          </ul>
+        ), { wide });
+      case 'shrine':
+        return panel(`x${i}`, x.title, (
+          <div className="y-shrine">
+            <div className="y-candles" aria-hidden="true">i i i</div>
+            <p className="m-0">{ed(x.text, 260, 'shrine', (v) => setExtra(i, { ...x, text: v }), true)}</p>
+          </div>
+        ), { wide });
+    }
+  };
+
+  const section = (k: SectionKey): ReactNode => {
+    switch (k) {
+      case 'welcome':
+        return panel('welcome', 'Welcome!!', b.welcome !== undefined ? <p className="m-0">{text('welcome', 420, true)}</p> : <Loading label="welcome" />, { redoKey: 'welcome', wide: layout === 'scrapbook' });
+      case 'about':
+        return panel('about', 'About me', b.about ? <ul className="y-list">{list('about', 90)}</ul> : <Loading label="about me" />, { redoKey: 'about' });
+      case 'top5':
+        return panel('top5', 'My Top 5', b.top5 ? <ol className="y-list">{list('top5', 70)}</ol> : <Loading label="top 5" />, { redoKey: 'top5' });
+      case 'coolLinks':
+        return panel('coolLinks', 'Cool Links', b.coolLinks ? <CoolLinks p={p} isFresh={isFresh('coolLinks')} /> : <Loading label="links" />, { redoKey: 'coolLinks' });
+      default:
+        return extra(Number(k.slice(1)));
+    }
+  };
+
+  if (layout === 'sidebar') {
+    const isSide = (k: SectionKey) => SIDE.includes(k) || (k.startsWith('x') && ['facts', 'nowPlaying'].includes(d?.extras[Number(k.slice(1))]?.kind ?? ''));
+    return (
+      <div className="y-sections lay-sidebar mt-3">
+        <div className="y-col">{order.filter(isSide).map(section)}</div>
+        <div className="y-col">{order.filter((k) => !isSide(k)).map(section)}</div>
+      </div>
+    );
+  }
+  return <div className={cn('y-sections mt-3', `lay-${layout}`)}>{order.map(section)}</div>;
+}
+
+function CoolLinks({ p, isFresh }: { p: RetroPageProps; isFresh: boolean }) {
+  const links = p.blocks.coolLinks ?? [];
+  const edit = p.mode === 'edit' && p.onEdit;
+  return (
+    <ul className="y-list">
+      {links.map((l, i) => (
+        <li key={i}>
+          {edit ? (
+            <>
+              <span className="y-link">
+                <EditableText value={l.label} max={40} label={`link ${i + 1}`} onChange={(x) => p.onEdit!('coolLinks', links.map((c, j) => (j === i ? { ...c, label: x } : c)))} />
+              </span>
+              {': '}
+              <EditableText value={l.blurb} max={90} label={`link ${i + 1} note`} onChange={(x) => p.onEdit!('coolLinks', links.map((c, j) => (j === i ? { ...c, blurb: x } : c)))} />
+            </>
+          ) : (
+            <>
+              <span className="y-link">
+                <Typed text={l.label} animate={isFresh} />
+              </span>
+              {l.blurb ? (
+                <>
+                  {': '}
+                  <Typed text={l.blurb} animate={isFresh} />
+                </>
+              ) : null}
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

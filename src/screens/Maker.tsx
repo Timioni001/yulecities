@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, Check, Copy, Gift, LayoutGrid, Link2, Loader2, Pause, Play, Plus, QrCode, Share2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Sparkles, Copy, Gift, LayoutGrid, Link2, Loader2, Pause, Play, Plus, QrCode, Share2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { HOOD_META, HOODS, STAMPS, TUNE_NAMES, TUNES, type Hood, type Stamp, type Tune } from '../../shared/hoods.ts';
 import { OCCASION_META, OCCASIONS, occasionOf, type Occasion } from '../../shared/occasions.ts';
+import type { Design } from '../../shared/design.ts';
 import type { BlockKey, Blocks, Brief, Draft } from '../../shared/types.ts';
 import { BrowserFrame } from '../components/BrowserFrame.tsx';
 import { GiftCardSheet } from '../components/GiftCard.tsx';
@@ -29,6 +30,8 @@ interface State {
   brief: Brief;
   blocks: Partial<Blocks>;
   palette: string;
+  /** The writer's design. Used while palette is "custom". */
+  design?: Design;
   stamps: Stamp[];
   tune: Tune;
   hiddenNote: string;
@@ -61,6 +64,7 @@ function fromHandoff(): State | null {
       brief: { ...d.brief, occasion: occasionOf(d.brief.occasion) },
       blocks: d.blocks,
       palette: d.palette,
+      design: d.design,
       stamps: d.stamps,
       tune: d.tune,
       hiddenNote: d.hiddenNote,
@@ -116,6 +120,7 @@ export function Maker() {
   const [s, setS] = useState<State>(initial);
   const [fresh, setFresh] = useState<Set<BlockKey>>(new Set());
   const [regenBusy, setRegenBusy] = useState<BlockKey | null>(null);
+  const [designBusy, setDesignBusy] = useState(false);
   const [wrapping, setWrapping] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const set = (p: Partial<State>) => setS((x) => ({ ...x, ...p }));
@@ -137,7 +142,7 @@ export function Maker() {
     const ctrl = new AbortController();
     abort.current = ctrl;
     const meta = HOOD_META[s.brief.hood];
-    setS((x) => ({ ...x, step: 'build', blocks: {}, source: null, result: null, palette: meta.palettes[0], stamps: [...meta.stamps], tune: meta.tune }));
+    setS((x) => ({ ...x, step: 'build', blocks: {}, source: null, result: null, palette: meta.palettes[0], design: undefined, stamps: [...meta.stamps], tune: meta.tune }));
     setFresh(new Set());
     window.scrollTo({ top: 0 });
     try {
@@ -147,8 +152,9 @@ export function Maker() {
           if (e.type === 'block') {
             setS((x) => ({ ...x, blocks: { ...x.blocks, [e.key]: e.value } }));
             setFresh((f) => new Set(f).add(e.key));
-          } else if (e.type === 'art') set({ palette: e.palette, stamps: e.stamps });
-          else if (e.type === 'done') setS((x) => ({ ...x, blocks: e.blocks, palette: e.palette, stamps: e.stamps, source: e.source }));
+          } else if (e.type === 'design') set({ design: e.design, palette: 'custom' });
+          else if (e.type === 'art') setS((x) => ({ ...x, stamps: e.stamps, palette: x.design ? 'custom' : e.palette }));
+          else if (e.type === 'done') setS((x) => ({ ...x, blocks: e.blocks, design: e.design, palette: 'custom', stamps: e.stamps, source: e.source }));
           else if (e.type === 'error') toast.error(e.message);
         },
         ctrl.signal,
@@ -173,6 +179,19 @@ export function Maker() {
     }
   };
 
+  const redesign = async () => {
+    if (!isComplete(s.blocks) || designBusy) return;
+    setDesignBusy(true);
+    try {
+      const { value } = await api.regenDesign(s.brief, s.blocks);
+      set({ design: value, palette: 'custom' });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : copy.errors.network);
+    } finally {
+      setDesignBusy(false);
+    }
+  };
+
   const wrap = async () => {
     if (!isComplete(s.blocks) || wrapping) return;
     setWrapping(true);
@@ -180,7 +199,8 @@ export function Maker() {
     const draft: Draft = {
       brief: s.brief,
       blocks: s.blocks,
-      palette: s.palette,
+      palette: s.palette === 'custom' && !s.design ? HOOD_META[s.brief.hood].palettes[0] : s.palette,
+      design: s.design,
       stamps: s.stamps,
       tune: s.tune,
       hiddenNote: s.hiddenNote,
@@ -249,6 +269,8 @@ export function Maker() {
               set={set}
               onEdit={(key, value) => setS((x) => ({ ...x, blocks: { ...x.blocks, [key]: value } }))}
               onRegen={regen}
+              onRedesign={redesign}
+              designBusy={designBusy}
               onWrap={wrap}
               onBack={() => {
                 abort.current?.abort();
@@ -448,6 +470,8 @@ function Build({
   set,
   onEdit,
   onRegen,
+  onRedesign,
+  designBusy,
   onWrap,
   onBack,
 }: {
@@ -458,6 +482,8 @@ function Build({
   set: (p: Partial<State>) => void;
   onEdit: <K extends BlockKey>(key: K, value: Blocks[K]) => void;
   onRegen: (k: BlockKey) => void;
+  onRedesign: () => void;
+  designBusy: boolean;
   onWrap: () => void;
   onBack: () => void;
 }) {
@@ -487,6 +513,8 @@ function Build({
             hood={s.brief.hood}
             occasion={s.brief.occasion}
             palette={s.palette}
+            design={s.design}
+            onDesign={(design) => set({ design })}
             stamps={s.stamps}
             tune={s.tune}
             blocks={s.blocks}
@@ -503,13 +531,23 @@ function Build({
 
       <aside className={cn('flex flex-col gap-6 transition-opacity lg:sticky lg:top-24 lg:self-start', !done && 'pointer-events-none opacity-40')} aria-disabled={!done}>
         <section>
-          <h2 className="text-[14px] font-medium">{c.palette}</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[14px] font-medium">{c.palette}</h2>
+            {s.design ? (
+              <button type="button" onClick={onRedesign} disabled={designBusy} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink disabled:opacity-50">
+                <RotateCcw className={cn('size-3.5', designBusy && 'animate-spin')} />
+                {designBusy ? c.redesigning : c.redesign}
+              </button>
+            ) : null}
+          </div>
+          {s.design ? <p className="mt-1 text-[13px] text-ink-3">{c.designHint}</p> : null}
           <div className="mt-3 flex gap-2">
-            {meta.palettes.map((p) => {
-              const [bg, head, accent] = swatch(p);
+            {(s.design ? ['custom', ...meta.palettes] : meta.palettes).map((p) => {
+              const [bg, head, accent] = swatch(p, s.design);
               const on = s.palette === p;
               return (
-                <button key={p} type="button" onClick={() => set({ palette: p })} aria-pressed={on} aria-label={p} className={cn('flex h-12 flex-1 overflow-hidden rounded-[14px] border-2 transition-[border-color,transform] active:scale-95', on ? 'border-accent' : 'border-line hover:border-line-2')}>
+                <button key={p} type="button" onClick={() => set({ palette: p })} aria-pressed={on} aria-label={p === 'custom' ? c.designSwatch : p} title={p === 'custom' ? c.designSwatch : undefined} className={cn('relative flex h-12 flex-1 overflow-hidden rounded-[14px] border-2 transition-[border-color,transform] active:scale-95', on ? 'border-accent' : 'border-line hover:border-line-2')}>
+                  {p === 'custom' ? <Sparkles className="absolute left-1.5 top-1.5 size-3.5 text-white drop-shadow" aria-hidden="true" /> : null}
                   <span className="flex-[2]" style={{ background: bg }} />
                   <span className="flex-1" style={{ background: head }} />
                   <span className="flex-1" style={{ background: accent }} />

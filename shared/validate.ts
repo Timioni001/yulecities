@@ -4,18 +4,9 @@ import { z } from 'zod/v4';
 import { ALL_PALETTES, AVATARS, HOODS, STAMPS, TUNES } from './hoods.ts';
 import { OCCASIONS } from './occasions.ts';
 
-/** One line of plain text: no tags, no control chars, no em dashes. */
-export function cleanText(s: unknown, max: number): string {
-  if (typeof s !== 'string') return '';
-  return s
-    .replace(/<[^>]*>/g, '')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/[–—]/g, ', ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
-}
+export { cleanText } from './text.ts';
+import { cleanText } from './text.ts';
+import { designSchema } from './design.ts';
 
 const line = (max: number) => z.string().transform((s) => cleanText(s, max));
 
@@ -47,12 +38,13 @@ export const briefSchema = z.object({
 export const draftSchema = z.object({
   brief: briefSchema,
   blocks: blocksSchema,
-  palette: z.enum(ALL_PALETTES as [string, ...string[]]),
+  palette: z.enum(['custom', ...ALL_PALETTES] as [string, ...string[]]),
   stamps: z.array(z.enum(STAMPS)).max(4),
   tune: z.enum(TUNES),
   hiddenNote: line(400),
   opensAt: z.string().datetime().nullable(),
   slug: z.string().max(40).optional(),
+  design: designSchema.optional(),
 });
 
 export const avatarSchema = z.enum(AVATARS);
