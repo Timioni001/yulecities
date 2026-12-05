@@ -298,6 +298,7 @@ export class Circles {
         }
         const text = cleanText(rest, 60) || cleanText(product?.title ?? '', 60) || (product ? `Something from ${product.site}` : '');
         if (text.length < 2) throw new CircleError(400, 'Write a little more.');
+        if (me.wishes.some((w) => w.text === text && (w.product?.url ?? null) === (product?.url ?? null))) return;
         const words = [cleanText(rest, 60), product?.title].filter(Boolean).join(' / ').replace(/\b[\w-]+(\.[\w-]+)*\.(com|net|org|io|xyz|ru|ly|gg|me|co|uk|de|fr|shop|store)\b/gi, '').trim();
         if (words) {
           const verdict = await this.o.moderator.check(words, 'wish');
@@ -330,6 +331,9 @@ export class Circles {
         // Asking goes to the person you drew. Answering goes back to your santa.
         const receiver = op.op === 'ask' ? c.assignments[me.id] : me.id;
         const thread = (c.threads[receiver] ??= []);
+        // A retried request must not post the same message twice.
+        const from = op.op === 'ask' ? 'santa' : 'person';
+        if (thread.some((m) => m.from === from && m.text === text && t - Date.parse(m.at) < 120_000)) return;
         if (thread.length >= THREAD_MAX) throw new CircleError(409, 'That chat is full. Save something for the reveal!');
         const verdict = await this.o.moderator.check(text, 'guestbook');
         if (!verdict.ok) throw new CircleError(422, verdict.reason ?? 'That did not pass the check.');
@@ -382,6 +386,7 @@ export class Circles {
         if (!draw) throw new CircleError(409, 'Those rules leave nobody to draw. Remove a pair and try again.');
         c.assignments = draw;
         c.drawnAt = iso(t);
+        this.o.proof?.count('circleDraws');
         this.o.proof?.record('draw', null, { n: c.members.length });
         for (const m of c.members) this.o.notify?.(`circle:${c.id}:${m.id}`, { title: `${c.name}: names are drawn`, body: 'Tap to see who you got. Keep it secret!', url: this.url(c) });
         break;

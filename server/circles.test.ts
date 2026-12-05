@@ -77,6 +77,9 @@ describe('gift circles', () => {
     await circles.act(id, personTok, { op: 'wish-add', text: 'A good umbrella' });
     tick(4000);
     await circles.act(id, toks.Ana, { op: 'ask', text: 'Big or small umbrella?' });
+    tick(3500);
+    await circles.act(id, toks.Ana, { op: 'ask', text: 'Big or small umbrella?' });
+    expect(circles.view(circles.get(id)!, toks.Ana).toPerson).toHaveLength(1);
     const theirs = circles.view(c, personTok);
     expect(theirs.toSanta![0]).toMatchObject({ from: 'santa', text: 'Big or small umbrella?' });
     expect(JSON.stringify(theirs.toSanta)).not.toContain('Ana');
