@@ -15,6 +15,9 @@ import { Proof } from './proof.ts';
 import { createModerator, type Moderator } from './moderate.ts';
 import { Hub } from './rooms.ts';
 import { lookupProduct, type ProductLookup } from './product.ts';
+import { CircleError, Circles } from './circles.ts';
+import { Push, validSub, type Sender } from './push.ts';
+import { ics } from './ics.ts';
 import { seedAndMigrate } from './seed.ts';
 import { Store } from './store.ts';
 import { checkSlug, isSlug } from './util.ts';
@@ -33,6 +36,8 @@ export interface AppOptions {
   heartbeatMs?: number;
   /** Reads shop links on wishes. Tests pass a fake. */
   products?: ProductLookup;
+  /** Push sender for tests. */
+  pushSender?: Sender;
 }
 
 const BODY_MAX = 24_000;
@@ -45,6 +50,11 @@ class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+function sendIcs(res: ServerResponse, name: string, body: string): void {
+  res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
+  res.end(body);
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -92,8 +102,17 @@ export async function createApp(o: AppOptions = {}) {
   const generator = o.generator ?? createGenerator({ env, log });
   const moderator = o.moderator ?? createModerator(env, log);
   log(`generator: ${generator.ai ? `claude (${env.YULE_MODEL || 'claude-sonnet-5-5'})` : 'templates only'}`);
-  const hub = new Hub({ store, moderator, log, proof, products: o.products ?? lookupProduct });
+  const origin = (env.URL || 'https://yulecities.netlify.app').replace(/\/$/, '');
+  const push = new Push(kv, log, proof);
+  await push.init(env, o.pushSender);
+  const products = o.products ?? lookupProduct;
+  const hub = new Hub({ store, moderator, log, proof, products, notify: push.notify, origin });
   hub.start();
+  const circles = new Circles({ kv, moderator, products, proof, notify: push.notify, log, origin });
+  await circles.load();
+  log(`circles: ${circles.size}`);
+  const circleTimer = setInterval(() => circles.tick(), 2_000);
+  circleTimer.unref?.();
   const geo = o.geo ?? ((): { city?: string; ip?: string } => ({}));
 
   const buildLog = new Map<string, number[]>();
@@ -178,6 +197,8 @@ export async function createApp(o: AppOptions = {}) {
         pages: store.size,
         sockets: hub.surfers,
         rooms: hub.roomCount,
+        circles: circles.size,
+        circleStreams: circles.streamCount,
         counters: { ...proof.counters },
         events: proof.recent(),
         request: o.context?.() ?? {},
@@ -324,6 +345,87 @@ export async function createApp(o: AppOptions = {}) {
       return json(res, 200, { tune: page.tune });
     }
 
+    // --- Calendar files ----------------------------------------------------
+    m = path.match(/^\/api\/pages\/([a-z0-9-]{1,24})\/ics$/);
+    if (method === 'GET' && m) {
+      const page = store.get(m[1]);
+      if (!page) throw new HttpError(404, 'No page lives at that address yet.');
+      const when = page.wrapped ? page.opensAt : page.revealAt;
+      if (!when) throw new HttpError(404, 'This page has no date set.');
+      const title = page.wrapped ? `Open your YuleCities gift, ${page.name}` : `${page.name}'s wishlist reveal`;
+      return sendIcs(res, `yulecities-${page.slug}.ics`, ics({ uid: `${page.slug}-${Date.parse(when)}@yulecities`, start: when, title, url: `${origin}/~${page.slug}` }));
+    }
+
+    // --- Push notifications ----------------------------------------------
+    if (method === 'GET' && path === '/api/push/key') return json(res, 200, { key: push.publicKey });
+    if (method === 'POST' && (path === '/api/push/subscribe' || path === '/api/push/unsubscribe')) {
+      const body = (await readJson(req)) as { kind?: unknown; id?: unknown; key?: unknown; sub?: unknown };
+      const id = String(body.id ?? '');
+      let topic: string | null = null;
+      if (body.kind === 'page') {
+        const role = store.role(id, typeof body.key === 'string' ? body.key : undefined);
+        if (role) topic = `page:${id}:${role}`;
+      } else if (body.kind === 'circle') {
+        const member = circles.memberFor(id, body.key);
+        if (member) topic = `circle:${id}:${member.id}`;
+      }
+      if (!topic) throw new HttpError(403, 'That link does not match.');
+      const sub = validSub(body.sub);
+      if (!sub) throw new HttpError(400, 'This browser sent a subscription we cannot use.');
+      if (path.endsWith('/unsubscribe')) await push.unsubscribe(topic, sub.endpoint);
+      else {
+        await push.subscribe(topic, sub);
+        proof.record('push', null);
+      }
+      return json(res, 200, { ok: true });
+    }
+
+    // --- Gift circles ----------------------------------------------------
+    if (method === 'POST' && path === '/api/circles') {
+      const ip = geo(req).ip ?? req.socket.remoteAddress ?? 'local';
+      if (!allowBuild(`circle:${ip}`)) throw new HttpError(429, 'Lots of circles at once! Wait a minute and try again.');
+      return json(res, 201, await circles.create((await readJson(req)) as Parameters<Circles['create']>[0]));
+    }
+    m = path.match(/^\/api\/circles\/([A-Za-z0-9_-]{6,12})(\/[a-z]+)?$/);
+    if (m) {
+      const [, id, sub = ''] = m;
+      const tok = url.searchParams.get('token');
+      if (method === 'GET' && sub === '') {
+        const c = circles.get(id);
+        if (!c) throw new HttpError(404, 'No circle with that link. Check the invite.');
+        return json(res, 200, circles.view(c, tok));
+      }
+      if (method === 'POST' && sub === '/join') return json(res, 201, await circles.join(id, (await readJson(req)) as Parameters<Circles['join']>[1]));
+      if (method === 'POST' && sub === '/act') {
+        const body = (await readJson(req)) as { token?: unknown } & Parameters<Circles['act']>[2];
+        await circles.act(id, body.token, body);
+        const c = circles.get(id)!;
+        return json(res, 200, circles.view(c, typeof body.token === 'string' ? body.token : null));
+      }
+      if (method === 'GET' && sub === '/ics') {
+        const c = circles.get(id);
+        if (!c?.revealAt) throw new HttpError(404, 'This circle has no reveal date yet.');
+        return sendIcs(res, 'yulecities-circle.ics', ics({ uid: `circle-${c.id}-${Date.parse(c.revealAt)}@yulecities`, start: c.revealAt, title: `${c.name}: the big reveal`, url: `${origin}/circle/${c.id}` }));
+      }
+      if (method === 'GET' && sub === '/live') {
+        if (!circles.get(id)) throw new HttpError(404, 'No circle with that link. Check the invite.');
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', connection: 'keep-alive' });
+        res.write(': live\n\n');
+        proof.count('sseStreams');
+        const off = circles.subscribe(id, tok, (v) => {
+          if (res.writableEnded) return;
+          res.write(`data: ${JSON.stringify(v)}\n\n`);
+          proof.count('sseEvents');
+        });
+        const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+        res.on('close', () => {
+          clearInterval(ping);
+          off();
+        });
+        return;
+      }
+    }
+
     if (path === '/ws') throw new HttpError(426, 'Connect with a WebSocket');
     throw new HttpError(404, 'Not found');
   };
@@ -331,7 +433,7 @@ export async function createApp(o: AppOptions = {}) {
   const server = createServer((req, res) => {
     proof.count('httpRequests');
     handle(req, res).catch((err) => {
-      if (err instanceof HttpError) {
+      if (err instanceof HttpError || err instanceof CircleError) {
         if (!res.headersSent) json(res, err.status, { error: err.message });
         else res.end();
         return;
@@ -378,9 +480,10 @@ export async function createApp(o: AppOptions = {}) {
 
   const shutdown = async () => {
     clearInterval(heartbeat);
+    clearInterval(circleTimer);
     await store.flushHits();
     hub.stop();
   };
 
-  return { server, store, hub, proof, shutdown };
+  return { server, store, hub, proof, circles, push, shutdown };
 }

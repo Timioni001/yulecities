@@ -3,9 +3,11 @@
 // page, the maker) still count as people surfing the ring.
 
 import { AVATARS, type Avatar } from '../shared/hoods.ts';
-import type { ClientMsg, GuestbookEntry, Page, Product, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
+import type { ClientMsg, GuestbookEntry, Page, PotView, Product, ServerMsg, Visitor, Wish, WishlistView, WishOp } from '../shared/types.ts';
 import { cleanText } from '../shared/validate.ts';
 import { splitLink, type ProductLookup } from './product.ts';
+import { CURRENCIES, payService } from '../shared/pay.ts';
+import type { Notify } from './circles.ts';
 import type { Moderator } from './moderate.ts';
 import type { Proof } from './proof.ts';
 import type { Store } from './store.ts';
@@ -38,6 +40,9 @@ export interface HubOptions {
   proof?: Proof;
   /** Reads shop links on wishes. Without it, a link is stored as a plain link. */
   products?: ProductLookup;
+  /** Sends a push to a page's maker or owner. */
+  notify?: Notify;
+  origin?: string;
 }
 
 const HIT_DEDUPE_MS = 10 * 60_000;
@@ -63,8 +68,12 @@ export class Hub {
   private now: () => number;
   private proof?: Proof;
   private products?: ProductLookup;
+  private notify?: Notify;
+  private origin: string;
 
   constructor(o: HubOptions) {
+    this.notify = o.notify;
+    this.origin = o.origin ?? '';
     this.proof = o.proof;
     this.products = o.products;
     this.store = o.store;
@@ -250,6 +259,7 @@ export class Hub {
     this.toRoom(slug, { t: 'guestbook', entry });
     this.proof?.count('guestbookSigns');
     this.proof?.record('sign', slug);
+    if (!c.visitor.owner) this.notify?.(`page:${slug}:owner`, { title: `${c.visitor.name} signed your guestbook`, body: text, url: `${this.origin}/~${slug}#guestbook` });
   }
 
   private snowball(c: Conn, to: string): void {
@@ -280,6 +290,8 @@ export class Hub {
     this.proof?.record('unwrap', slug, { n: this.rooms.get(slug)?.size ?? 0 });
     this.toRoom(slug, { t: 'unwrapped' });
     this.broadcastWishlist(slug);
+    const page = this.store.get(slug);
+    if (page) this.notify?.(`page:${slug}:maker`, { title: `${page.name} just opened your gift!`, body: 'Go and say hi. They are on the page right now.', url: `${this.origin}/~${slug}` });
   }
 
   // -------------------------------------------------------------------------
@@ -290,8 +302,10 @@ export class Hub {
     return !!page.revealAt && Date.parse(page.revealAt) <= this.now();
   }
 
-  wishView(page: Page, c: Pick<Conn, 'clientId'> | null): WishlistView {
+  wishView(page: Page, c: (Pick<Conn, 'clientId'> & { visitor?: Visitor | null }) | null): WishlistView {
     const revealed = this.isRevealed(page);
+    // The owner never sees a pot: not its size, not who is in.
+    const ownerView = !!c?.visitor?.owner;
     return {
       revealAt: page.revealAt ?? null,
       revealed,
@@ -302,6 +316,8 @@ export class Hub {
         claimed: !!w.claim,
         mine: !!w.claim && !!c && w.claim.clientId === c.clientId,
         by: revealed && w.claim ? { name: w.claim.name, avatar: w.claim.avatar } : undefined,
+        pot: w.pot && c && !ownerView ? potView(w.pot, c.clientId) : undefined,
+        chippers: revealed && w.pot ? w.pot.pledges.filter((p) => p.clientId !== w.pot!.organiser.clientId).map((p) => ({ name: p.name, avatar: p.avatar })) : undefined,
       })),
     };
   }
@@ -369,13 +385,60 @@ export class Hub {
         w.claim = { clientId: c.clientId, name: c.visitor.name, avatar: c.visitor.avatar, at: new Date(t).toISOString() };
         this.proof?.count('wishesClaimed');
         this.proof?.record('claim', page.slug);
+        this.notify?.(`page:${page.slug}:owner`, { title: 'Someone is getting you a wish!', body: `"${w.text}" is taken. You find out who at the reveal.`, url: `${this.origin}/~${page.slug}#wishlist` });
+        break;
+      }
+      case 'group': {
+        if (owner) return this.wished(c, false, 'No peeking! You cannot chip in on your own wishes.');
+        const w = find(msg.id);
+        if (!w) return this.wished(c, false, 'That wish is gone.');
+        if (w.claim) return this.wished(c, false, 'Someone already has this one.');
+        const pay = payService(String(msg.payLink ?? ''));
+        if (!pay) return this.wished(c, false, 'Use a PayPal, Monzo, Cash App, Revolut, Venmo, Wise or Ko-fi link.');
+        const target = Math.round(Number(msg.target) * 100) / 100;
+        if (!(target >= 5 && target <= 10_000)) return this.wished(c, false, 'Pick a total between 5 and 10,000.');
+        const currency = (CURRENCIES as readonly string[]).includes(msg.currency) ? msg.currency : 'USD';
+        const at = new Date(t).toISOString();
+        const who = { clientId: c.clientId, name: c.visitor.name, avatar: c.visitor.avatar };
+        w.claim = { ...who, at };
+        w.pot = { target, currency, payLink: pay.link, organiser: who, pledges: [] };
+        this.proof?.count('wishesClaimed');
+        this.proof?.record('claim', page.slug);
+        this.notify?.(`page:${page.slug}:owner`, { title: 'Your friends are teaming up!', body: `Someone started a group gift for "${w.text}". Names at the reveal.`, url: `${this.origin}/~${page.slug}#wishlist` });
+        break;
+      }
+      case 'chip': {
+        if (owner) return this.wished(c, false, 'No peeking! You cannot chip in on your own wishes.');
+        const w = find(msg.id);
+        if (!w?.pot) return this.wished(c, false, 'That group gift is gone.');
+        if (this.isRevealed(page)) return this.wished(c, false, 'The reveal already happened.');
+        const amount = Math.round(Number(msg.amount) * 100) / 100;
+        if (!(amount >= 1 && amount <= w.pot.target)) return this.wished(c, false, 'Pick an amount up to the total.');
+        const pledge = { clientId: c.clientId, name: c.visitor.name, avatar: c.visitor.avatar, amount, at: new Date(t).toISOString() };
+        const i = w.pot.pledges.findIndex((p) => p.clientId === c.clientId);
+        if (i >= 0) w.pot.pledges[i] = pledge;
+        else {
+          if (w.pot.pledges.length >= 50) return this.wished(c, false, 'This group gift is full.');
+          w.pot.pledges.push(pledge);
+        }
+        this.proof?.count('chipIns');
+        this.proof?.record('chip', page.slug);
+        break;
+      }
+      case 'unchip': {
+        const w = find(msg.id);
+        if (!w?.pot) return this.wished(c, false, 'That group gift is gone.');
+        if (this.isRevealed(page)) return this.wished(c, false, 'The reveal already happened.');
+        w.pot.pledges = w.pot.pledges.filter((p) => p.clientId !== c.clientId);
         break;
       }
       case 'unclaim': {
         const w = find(msg.id);
         if (!w?.claim || w.claim.clientId !== c.clientId) return this.wished(c, false, 'That is not your claim.');
         if (this.isRevealed(page)) return this.wished(c, false, 'The reveal already happened.');
+        if (w.pot?.pledges.some((p) => p.clientId !== c.clientId)) return this.wished(c, false, 'Friends have chipped in. Ask them first, then try again.');
         w.claim = null;
+        w.pot = undefined;
         break;
       }
       case 'reveal': {
@@ -407,6 +470,7 @@ export class Hub {
         this.broadcastWishlist(slug);
         this.toRoom(slug, { t: 'revealed' });
         this.proof?.record('reveal', slug, { n: this.rooms.get(slug)?.size });
+        this.notify?.(`page:${slug}:owner`, { title: 'Your wishlist reveal is here!', body: 'See who is getting you what.', url: `${this.origin}/~${slug}#wishlist` });
       }
     }
     for (const slug of this.revealSent.keys()) if (!this.rooms.has(slug)) this.revealSent.delete(slug);
@@ -432,4 +496,19 @@ export class Hub {
       }
     }
   }
+}
+
+function potView(pot: NonNullable<Wish['pot']>, clientId: string): PotView {
+  const pay = payService(pot.payLink);
+  return {
+    target: pot.target,
+    currency: pot.currency,
+    raised: Math.round(pot.pledges.reduce((a, p) => a + p.amount, 0) * 100) / 100,
+    count: pot.pledges.length,
+    payLink: pot.payLink,
+    payName: pay?.name ?? 'the app',
+    organiser: pot.organiser.clientId === clientId,
+    organiserName: pot.organiser.name,
+    mine: pot.pledges.find((p) => p.clientId === clientId)?.amount ?? null,
+  };
 }

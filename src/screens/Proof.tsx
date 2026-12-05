@@ -65,6 +65,13 @@ function eventText(e: ProofEvent): string {
       return k.events.build();
     case 'delete':
       return k.events.delete();
+    case 'circle':
+    case 'question':
+    case 'push':
+      return k.events[e.type]();
+    case 'draw':
+    case 'circle-reveal':
+      return k.events[e.type](s, e.n);
     default:
       return k.events[e.type](s);
   }

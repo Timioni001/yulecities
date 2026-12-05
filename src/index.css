@@ -647,3 +647,23 @@ body:has(#nl-badge-frame) .pb-safe {
   border: 2px solid var(--y-border);
   background: var(--y-panel);
 }
+
+.y2k .y-pot {
+  border: 2px dashed var(--y-border);
+  background: color-mix(in srgb, var(--y-panel) 88%, var(--y-accent));
+}
+.y2k .y-bar {
+  display: block;
+  height: 12px;
+  border: 2px inset var(--y-border);
+  background: var(--y-panel);
+}
+.y2k .y-bar > span {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--y-accent) 0 10px, color-mix(in srgb, var(--y-accent) 70%, #fff) 10px 14px);
+  transition: width 400ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .y2k .y-bar > span { transition: none; }
+}

@@ -9,7 +9,8 @@ export type Route =
   | { name: 'about' }
   | { name: 'console' }
   | { name: 'proof' }
-  | { name: 'page'; slug: string; gift: string | null };
+  | { name: 'page'; slug: string; gift: string | null }
+  | { name: 'circle'; id: string | null };
 
 const STATIC = ['make', 'ring', 'tour', 'about', 'console', 'proof'] as const;
 
@@ -17,6 +18,8 @@ function parse(): Route {
   const { pathname, search } = window.location;
   const m = decodeURIComponent(pathname).match(/^\/~([a-z0-9-]{1,24})\/?$/);
   if (m) return { name: 'page', slug: m[1], gift: new URLSearchParams(search).get('gift') };
+  const c = pathname.match(/^\/circle(?:\/([A-Za-z0-9_-]{6,12}))?\/?$/);
+  if (c) return { name: 'circle', id: c[1] ?? null };
   const top = pathname.replace(/\/$/, '').slice(1) as (typeof STATIC)[number];
   if (STATIC.includes(top)) return { name: top };
   return { name: 'home' };

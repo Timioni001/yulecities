@@ -1,6 +1,8 @@
 // The HTTP side of the server. Builds stream over server-sent events.
 import type { Tune } from '../../shared/hoods.ts';
 import type { Design } from '../../shared/design.ts';
+import type { CircleOp, CircleView } from '../../shared/circle.ts';
+import type { Avatar } from '../../shared/hoods.ts';
 import type { BlockKey, Blocks, Brief, BuildEvent, Draft, ManageView, PageView, RingEntry } from '../../shared/types.ts';
 import { copy } from './copy.ts';
 
@@ -83,4 +85,13 @@ export const api = {
       }
     }
   },
+};
+
+// --- Gift circles ----------------------------------------------------------
+
+export const circleApi = {
+  create: (body: { name: string; budget: string; revealAt: string | null; you: { name: string; avatar: Avatar; loves: string[] } }) => post<{ id: string; token: string }>('/api/circles', body),
+  get: (id: string, token?: string | null) => call<CircleView>(`/api/circles/${id}${token ? `?token=${encodeURIComponent(token)}` : ''}`),
+  join: (id: string, body: { name: string; avatar: Avatar; loves: string[] }) => post<{ token: string }>(`/api/circles/${id}/join`, body),
+  act: (id: string, token: string, op: CircleOp) => post<CircleView>(`/api/circles/${id}/act`, { token, ...op }),
 };

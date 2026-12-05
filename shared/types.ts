@@ -99,10 +99,33 @@ export interface Product {
   price?: string;
 }
 
+/** A group gift: friends chip in and pay the organiser directly. */
+export interface Pot {
+  target: number;
+  currency: string;
+  payLink: string;
+  organiser: { clientId: string; name: string; avatar: Avatar };
+  pledges: { clientId: string; name: string; avatar: Avatar; amount: number; at: string }[];
+}
+
+export interface PotView {
+  target: number;
+  currency: string;
+  raised: number;
+  count: number;
+  payLink: string;
+  payName: string;
+  /** You started it, so you are the one buying. */
+  organiser: boolean;
+  organiserName: string;
+  mine: number | null;
+}
+
 export interface Wish {
   id: string;
   text: string;
   product?: Product;
+  pot?: Pot;
   createdAt: string;
   claim: { clientId: string; name: string; avatar: Avatar; at: string } | null;
 }
@@ -112,6 +135,10 @@ export interface WishView {
   id: string;
   text: string;
   product?: Product;
+  /** Never shown to the page owner. */
+  pot?: PotView;
+  /** Everyone who chipped in, after the reveal. */
+  chippers?: { name: string; avatar: Avatar }[];
   claimed: boolean;
   mine: boolean;
   by?: { name: string; avatar: Avatar };
@@ -128,7 +155,10 @@ export type WishOp =
   | { op: 'remove'; id: string }
   | { op: 'claim'; id: string }
   | { op: 'unclaim'; id: string }
-  | { op: 'reveal'; at: string | null };
+  | { op: 'reveal'; at: string | null }
+  | { op: 'group'; id: string; target: number; currency: string; payLink: string }
+  | { op: 'chip'; id: string; amount: number }
+  | { op: 'unchip'; id: string };
 export type PageView = WrappedView | OpenView;
 
 export interface RingEntry {
@@ -220,7 +250,7 @@ export type ServerMsg =
 // ---------------------------------------------------------------------------
 // The /proof page: what this Netlify Server instance has done since it started.
 
-export type ProofEventType = 'join' | 'sign' | 'claim' | 'wish' | 'reveal' | 'unwrap' | 'wrap' | 'build' | 'snowball' | 'delete';
+export type ProofEventType = 'join' | 'sign' | 'claim' | 'wish' | 'reveal' | 'unwrap' | 'wrap' | 'build' | 'snowball' | 'delete' | 'circle' | 'draw' | 'question' | 'circle-reveal' | 'chip' | 'push';
 
 export interface ProofEvent {
   id: number;
@@ -247,6 +277,9 @@ export interface ProofCounters {
   wishesClaimed: number;
   guestbookSigns: number;
   unwraps: number;
+  pushes: number;
+  circleDraws: number;
+  chipIns: number;
 }
 
 export interface ProofView {
@@ -261,6 +294,8 @@ export interface ProofView {
   pages: number;
   sockets: number;
   rooms: number;
+  circles: number;
+  circleStreams: number;
   counters: ProofCounters;
   events: ProofEvent[];
   /** What Netlify's request context said about this very request. */

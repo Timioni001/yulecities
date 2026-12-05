@@ -11,6 +11,7 @@ import { Snowfall } from '../components/festive/Snowfall.tsx';
 import { GiftCardSheet, type GiftCardInfo } from '../components/GiftCard.tsx';
 import { Num } from '../components/Num.tsx';
 import { FestiveHeading, Footer, TopBar } from '../components/Shell.tsx';
+import { CalendarLink, NotifyButton } from '../components/NotifyButton.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Sheet } from '../components/ui/sheet.tsx';
 import { api, ApiError } from '../lib/api.ts';
@@ -382,6 +383,11 @@ function PageRow({ row, onCard, onEdit, onDelete, onForget }: { row: Row; onCard
           {v.canEdit ? <Action icon={<Pencil />} label={k.edit} onClick={onEdit} /> : null}
           <Action icon={<KeyRound />} label={k.manage} copies onClick={() => void copyText(manageLink(mine.slug, mine.key))} />
           {v.canDelete ? <Action icon={<Trash2 />} label={k.remove} onClick={onDelete} tone="danger" /> : <Action icon={<X />} label={k.forget} onClick={onForget} />}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <NotifyButton kind="page" id={v.slug} secret={mine.key} />
+          {v.wrapped && v.opensAt ? <CalendarLink href={`/api/pages/${v.slug}/ics`} /> : null}
+          <span className="text-[12px] text-ink-3">{v.role === 'maker' ? k.notifyMaker : k.notifyOwner}</span>
         </div>
       </div>
     </article>

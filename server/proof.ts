@@ -25,6 +25,9 @@ export class Proof {
     wishesClaimed: 0,
     guestbookSigns: 0,
     unwraps: 0,
+    pushes: 0,
+    circleDraws: 0,
+    chipIns: 0,
   };
   private events: ProofEvent[] = [];
   private seq = 0;

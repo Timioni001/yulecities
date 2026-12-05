@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Play, Shuffle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Play, Shuffle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { HOOD_META, HOODS, STAMPS } from '../../shared/hoods.ts';
@@ -18,7 +18,8 @@ import { room, useRoom } from '../lib/net.ts';
 import { useRing } from '../lib/ring.ts';
 import { navigate, pageUrl } from '../lib/router.ts';
 import { paletteStyle } from '../retro/palettes.ts';
-import { StampArt } from '../retro/pixels.tsx';
+import { AvatarArt, StampArt } from '../retro/pixels.tsx';
+import { cn } from '../lib/utils.ts';
 import { RetroPage } from '../retro/RetroPage.tsx';
 
 const f = copy.festive;
@@ -70,6 +71,49 @@ export function Home() {
                 : Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[232px] animate-pulse rounded-[26px] bg-bg-2" />)}
             </div>
           </div>
+        </section>
+
+        {/* Gift circles */}
+        <section className="px-3 sm:px-5">
+          <motion.div {...reveal} className="holly-band relative mx-auto grid max-w-6xl items-center gap-10 overflow-hidden rounded-[36px] px-6 py-14 sm:px-12 lg:grid-cols-[1.1fr_1fr] lg:py-20">
+            <div className="relative">
+              <span className="tag text-white/75">{copy.home.circleTag}</span>
+              <h2 className="h2 mt-4 text-[38px] text-white sm:text-[54px]">
+                {copy.home.circleTitle[0]} <span className="script text-gold [font-size:1.08em]">{copy.home.circleTitle[1]}</span>
+              </h2>
+              <p className="mt-4 max-w-[42ch] text-[17px] text-white/85">{copy.home.circleLede}</p>
+              <ul className="mt-6 flex flex-col gap-2 text-[15px] text-white/90">
+                {copy.home.circlePoints.map((p) => (
+                  <li key={p} className="flex gap-2.5">
+                    <Check className="mt-0.5 size-4 shrink-0 text-gold" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <Button variant="snow" size="lg" className="mt-8" onClick={() => navigate('/circle')}>
+                {copy.home.circleCta}
+                <ArrowRight />
+              </Button>
+            </div>
+            <div className="relative mx-auto w-full max-w-[380px]" aria-hidden="true">
+              <div className="card rotate-[-2deg] rounded-[26px] p-6 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)]">
+                <p className="text-[14px] text-ink-2">{copy.circle.gotTitle}</p>
+                <div className="mt-2 flex items-center gap-3">
+                  <div className="grid size-14 place-items-center rounded-[16px] bg-bg-2">
+                    <AvatarArt avatar="owl" size={38} />
+                  </div>
+                  <span className="script text-[44px] leading-none text-gold">Maya</span>
+                </div>
+                <div className="mt-5 flex flex-col gap-2">
+                  {copy.home.circleDemo.map((d, i) => (
+                    <div key={d} className={cn('rounded-[16px] px-4 py-2.5 text-[14px]', i % 2 ? 'self-start bg-bg-2 ring-1 ring-inset ring-line' : 'self-end bg-holly text-white')}>
+                      {d}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </motion.div>
         </section>
 
         {/* Neighborhoods */}

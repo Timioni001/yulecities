@@ -230,6 +230,22 @@ describe('yulecities server', () => {
     expect(ownerView.list.wishes[0].by).toBeUndefined();
     expect(JSON.stringify(owner.msgs.filter((m) => m.t === 'wishlist'))).not.toContain('Amy');
 
+    // Sam starts a group gift on the train; Amy chips in. The owner sees only "claimed".
+    const trainId = linked.list.wishes[1].id;
+    await new Promise((r) => setTimeout(r, 650));
+    sam.msgs.length = 0;
+    sam.ws.send(JSON.stringify({ t: 'wish', op: 'group', id: trainId, target: 60, currency: 'GBP', payLink: 'https://evil.example/pay' }));
+    expect((await sam.until('wished', (m) => !m.ok)).reason).toContain('PayPal');
+    await new Promise((r) => setTimeout(r, 650));
+    sam.ws.send(JSON.stringify({ t: 'wish', op: 'group', id: trainId, target: 60, currency: 'GBP', payLink: 'paypal.me/samsmith' }));
+    await amy.until('wishlist', (m) => !!m.list.wishes[1]?.pot);
+    amy.ws.send(JSON.stringify({ t: 'wish', op: 'chip', id: trainId, amount: 20 }));
+    const pot = await sam.until('wishlist', (m) => m.list.wishes[1]?.pot?.raised === 20);
+    expect(pot.list.wishes[1].pot).toMatchObject({ target: 60, currency: 'GBP', count: 1, payLink: 'https://paypal.me/samsmith', payName: 'PayPal', organiser: true });
+    const ownerPot = await owner.until('wishlist', (m) => m.list.wishes[1]?.claimed === true);
+    expect(ownerPot.list.wishes[1].pot).toBeUndefined();
+    expect(JSON.stringify(owner.msgs.filter((m) => m.t === 'wishlist'))).not.toContain('paypal');
+
     // The owner cannot remove a claimed wish (that would give the claimer away) or claim their own.
     await new Promise((r) => setTimeout(r, 650));
     owner.ws.send(JSON.stringify({ t: 'wish', op: 'remove', id }));
@@ -246,6 +262,7 @@ describe('yulecities server', () => {
     await owner.until('revealed');
     const after = await sam.until('wishlist', (m) => m.list.revealed);
     expect(after.list.wishes[0].by).toEqual({ name: 'Amy', avatar: 'owl' });
+    expect(after.list.wishes[1].chippers).toEqual([{ name: 'Amy', avatar: 'owl' }]);
     owner.ws.close();
     amy.ws.close();
     sam.ws.close();

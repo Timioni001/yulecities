@@ -10,6 +10,7 @@ const Ring = lazy(() => import('./screens/Ring.tsx').then((m) => ({ default: m.R
 const Tour = lazy(() => import('./screens/Tour.tsx').then((m) => ({ default: m.Tour })));
 const Console = lazy(() => import('./screens/Console.tsx').then((m) => ({ default: m.Console })));
 const Proof = lazy(() => import('./screens/Proof.tsx').then((m) => ({ default: m.Proof })));
+const Circle = lazy(() => import('./screens/Circle.tsx').then((m) => ({ default: m.Circle })));
 const About = lazy(() => import('./screens/About.tsx').then((m) => ({ default: m.About })));
 
 function Screen() {
@@ -29,6 +30,8 @@ function Screen() {
       return <Console />;
     case 'proof':
       return <Proof />;
+    case 'circle':
+      return <Circle key={route.id ?? 'start'} id={route.id} />;
     case 'page':
       return <GiftPage key={route.slug} slug={route.slug} gift={route.gift} />;
   }

@@ -10,6 +10,7 @@ import { Guestbook } from '../components/live/Guestbook.tsx';
 import { WebringBar, type RingInfo } from '../components/live/WebringBar.tsx';
 import { WhosHere } from '../components/live/WhosHere.tsx';
 import { Logo } from '../components/Shell.tsx';
+import { NotifyButton } from '../components/NotifyButton.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { api, ApiError, type PageResponse } from '../lib/api.ts';
 import { celebrate } from '../lib/confetti.ts';
@@ -315,7 +316,7 @@ function OpenPage({ page, ring, owner, hits, reveal, onTune }: { page: OpenView;
           updatedAt={page.openedAt ?? page.createdAt}
           top={<WebringBar slug={page.slug} ring={ring} />}
           whosHere={<WhosHere />}
-          wishlist={<Wishlist name={page.name} owner={owner} />}
+          wishlist={<Wishlist name={page.name} owner={owner} slug={page.slug} />}
           guestbook={<Guestbook prompt={page.blocks.guestbookPrompt} open />}
           canChangeTune={owner}
           onTune={changeTune}
@@ -332,6 +333,7 @@ function OpenPage({ page, ring, owner, hits, reveal, onTune }: { page: OpenView;
               <span className="block truncate text-[14px] font-medium">{g.youOwn}</span>
               <span className="hidden truncate text-[12px] text-ink-3 sm:block">{g.ownerHint}</span>
             </div>
+            <NotifyButton kind="page" id={page.slug} secret={ownerToken(page.slug)} className="shrink-0" />
             <Button variant="primary" size="sm" onClick={invite}>
               <UserPlus />
               {g.invite}

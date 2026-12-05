@@ -54,6 +54,16 @@
   status = 200
 
 [[redirects]]
+  from = "/circle"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/circle/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/proof"
   to = "/index.html"
   status = 200

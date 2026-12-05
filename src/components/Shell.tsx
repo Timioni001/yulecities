@@ -43,6 +43,7 @@ export function SurferPill({ className }: { className?: string }) {
 }
 
 const LINKS = [
+  { to: '/circle', label: copy.nav.circle, name: 'circle' },
   { to: '/ring', label: copy.nav.ring, name: 'ring' },
   { to: '/tour', label: copy.nav.tour, name: 'tour' },
   { to: '/about', label: copy.nav.about, name: 'about' },
