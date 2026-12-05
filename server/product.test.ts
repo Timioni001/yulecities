@@ -49,6 +49,7 @@ describe('shop links', () => {
     });
     const og = `<meta content="Tiny cactus" property="og:title"><meta property="product:price:amount" content="12"><meta property="product:price:currency" content="USD">`;
     expect(parseProduct(og, 'http://www.plants.example/c')).toEqual({ url: 'http://www.plants.example/c', site: 'plants.example', title: 'Tiny cactus', price: '$12.00' });
+    expect(parseProduct('<title>Just a moment...</title><meta property="og:image" content="https://x.example/">', 'https://x.example/')).toEqual({ url: 'https://x.example/', site: 'x.example' });
     expect(parseProduct('<p>nothing</p>', 'https://x.example/')).toEqual({ url: 'https://x.example/', site: 'x.example' });
   });
 

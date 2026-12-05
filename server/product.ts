@@ -192,13 +192,15 @@ export function parseProduct(html: string, url: string): Product {
   const ldImage = ld ? first(ld.image) : undefined;
   const titleTag = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
 
-  const title = cleanText(decode(String((ld?.name as string) ?? meta.get('og:title') ?? meta.get('twitter:title') ?? titleTag ?? '')), 90);
+  const rawTitle = cleanText(decode(String((ld?.name as string) ?? meta.get('og:title') ?? meta.get('twitter:title') ?? titleTag ?? '')), 90);
+  // Shops that turn bots away still answer, with a page that says so. Those titles are no use.
+  const title = /^(products?|shop|home|just a moment|access denied|attention required|robot|captcha|are you a (human|robot)|page not found|404|403|error|sign in|log in)\b/i.test(rawTitle) ? '' : rawTitle;
   const rawImage = (typeof ldImage === 'string' ? ldImage : (ldImage as Json | undefined)?.url) ?? meta.get('og:image') ?? meta.get('og:image:secure_url') ?? meta.get('twitter:image');
   let image: string | undefined;
   if (typeof rawImage === 'string') {
     try {
       const abs = safeUrl(new URL(rawImage, url).href);
-      if (abs && new URL(abs).protocol === 'https:') image = abs;
+      if (abs && abs !== url && new URL(abs).protocol === 'https:') image = abs;
     } catch {
       /* ignore */
     }

@@ -341,9 +341,10 @@ export class Hub {
         }
         const text = cleanText(rest, WISH_TEXT_MAX) || cleanText(product?.title ?? '', WISH_TEXT_MAX) || (product ? `Something from ${product.site}` : '');
         if (text.length < 2) return this.wished(c, false, 'Write a little more.');
-        // The link itself is fine here; the words still get checked. Shop names like "etsy.com" are not links.
-        const words = [text, product?.title].filter(Boolean).join(' / ').replace(/\b[\w-]+(\.[\w-]+)*\.(com|net|org|io|xyz|ru|ly|gg|me|co|uk|de|fr|shop|store)\b/gi, '');
-        const verdict = await this.moderator.check(words, 'wish');
+        // Check the owner's own words and the shop's product name. Our "Something from" fallback needs no check.
+        // Shop names like "etsy.com" are not links, so they are left out of the link rule.
+        const words = [cleanText(rest, WISH_TEXT_MAX), product?.title].filter(Boolean).join(' / ').replace(/\b[\w-]+(\.[\w-]+)*\.(com|net|org|io|xyz|ru|ly|gg|me|co|uk|de|fr|shop|store)\b/gi, '').trim();
+        const verdict = words ? await this.moderator.check(words, 'wish') : { ok: true as const, reason: undefined };
         if (!verdict.ok) return this.wished(c, false, verdict.reason ?? 'That wish did not pass the check.');
         if (list.length >= WISH_MAX) return this.wished(c, false, `That is ${WISH_MAX} wishes already. Remove one first.`);
         const wish: Wish = { id: token(6), text, ...(product ? { product } : {}), createdAt: new Date(t).toISOString(), claim: null };

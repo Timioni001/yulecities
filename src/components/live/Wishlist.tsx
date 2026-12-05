@@ -85,7 +85,7 @@ export function Wishlist({ name, owner }: { name: string; owner: boolean }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span style={{ fontFamily: '"Comic Sans MS", "Comic Neue", cursive', textDecoration: x.claimed && !owner && !x.mine ? 'line-through' : undefined }}>{x.text}</span>
-                {x.product ? <ProductCard product={x.product} buy={x.mine} /> : null}
+                {x.product ? <ProductCard product={x.product} buy={x.mine} showTitle={x.product.title !== x.text} /> : null}
               </span>
               {x.by ? (
                 <span className="y-small flex items-center gap-1 font-bold">
@@ -174,14 +174,14 @@ export function Wishlist({ name, owner }: { name: string; owner: boolean }) {
 }
 
 /** A shop link on a wish: picture, name, price and shop. The claimer gets a Buy button. */
-function ProductCard({ product, buy }: { product: NonNullable<WishView['product']>; buy: boolean }) {
+function ProductCard({ product, buy, showTitle }: { product: NonNullable<WishView['product']>; buy: boolean; showTitle: boolean }) {
   const [img, setImg] = useState(true);
   const src = product.image ? `/.netlify/images?url=${encodeURIComponent(product.image)}&w=112&h=112&fit=cover` : null;
   return (
     <span className="y-product mt-1.5 flex items-center gap-2" style={{ fontFamily: 'var(--y-body-font, inherit)', textDecoration: 'none' }}>
       {src && img ? <img src={src} alt="" width={56} height={56} loading="lazy" referrerPolicy="no-referrer" onError={() => setImg(false)} className="y-product-img" /> : null}
       <span className="flex min-w-0 flex-col">
-        {product.title ? <span className="y-small line-clamp-2 font-bold">{product.title}</span> : null}
+        {product.title && showTitle ? <span className="y-small line-clamp-2 font-bold">{product.title}</span> : null}
         <span className="y-small">
           {product.price ? <b className="num">{product.price}</b> : null}
           {product.price ? ' · ' : null}

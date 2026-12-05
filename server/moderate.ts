@@ -62,7 +62,7 @@ export function createModerator(env: Record<string, string | undefined>, log: (m
             model,
             max_tokens: 120,
             system:
-              'You moderate a friendly holiday guestbook, gift pages and wishlists. Reject harassment, hate, sexual content, threats, doxxing (addresses, phone numbers), spam or ads. Allow teasing between friends, jokes and mild cheek. Wishlist items are gift ideas: naming products, brands, shops, tickets, gift cards or prices is normal, not an ad. Reply with ok and a short, kind reason (under 12 words) when rejecting.',
+              'You moderate a friendly holiday guestbook, gift pages and wishlists. Reject harassment, hate, sexual content, threats, doxxing (addresses, phone numbers), spam or ads. Allow teasing between friends, jokes and mild cheek. Wishlist items are gift ideas: naming products, brands, shops, tickets, gift cards or prices is normal, not an ad. Short or vague items are fine. Reply with ok and a short, kind reason (under 12 words) when rejecting.',
             messages: [{ role: 'user', content: `${LABEL[kind]}:\n${text}` }],
             output_config: { format: zodOutputFormat(verdictSchema) },
           },
