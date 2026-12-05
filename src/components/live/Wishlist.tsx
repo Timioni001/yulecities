@@ -99,7 +99,7 @@ export function Wishlist({ name, owner, slug }: { name: string; owner: boolean; 
                 {x.claimed ? '✓' : ''}
               </span>
               <span className="min-w-0 flex-1">
-                <span style={{ fontFamily: '"Comic Sans MS", "Comic Neue", cursive', textDecoration: x.claimed && !owner && !x.mine ? 'line-through' : undefined }}>{x.text}</span>
+                <span style={{ fontFamily: '"Comic Sans MS", "Comic Neue", cursive', textDecoration: x.claimed && !owner && !x.mine && !x.pot ? 'line-through' : undefined }}>{x.text}</span>
                 {x.product ? <ProductCard product={x.product} buy={x.mine} showTitle={x.product.title !== x.text} /> : null}
               </span>
               {x.by ? (

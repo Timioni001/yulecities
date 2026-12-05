@@ -141,3 +141,28 @@ describe('payment links and push', () => {
     expect(f).toContain('SUMMARY:Reveal\\, at last');
   });
 });
+
+describe('push delivery', () => {
+  it('sends to every device on a topic and forgets dead ones', async () => {
+    const { Push } = await import('./push.ts');
+    const kv = new MemoryKV();
+    const sent: string[] = [];
+    const push = new Push(kv);
+    await push.init({}, async (sub, payload) => {
+      sent.push(`${sub.endpoint} ${JSON.parse(payload).title}`);
+      return { gone: sub.endpoint.endsWith('dead') };
+    });
+    expect(push.publicKey.length).toBeGreaterThan(40);
+    const keys = { p256dh: 'k', auth: 'a' };
+    await push.subscribe('page:emily:maker', { endpoint: 'https://fcm.googleapis.com/fcm/send/live', keys });
+    await push.subscribe('page:emily:maker', { endpoint: 'https://fcm.googleapis.com/fcm/send/dead', keys });
+    expect(await push.deliver('page:emily:maker', { title: 'Emily opened it', body: 'x', url: '/' })).toBe(1);
+    expect(sent).toHaveLength(2);
+    expect(await push.deliver('page:emily:maker', { title: 'Again', body: 'x', url: '/' })).toBe(1);
+    expect(sent).toHaveLength(3);
+    // The keys survive a restart.
+    const again = new Push(kv);
+    await again.init({});
+    expect(again.publicKey).toBe(push.publicKey);
+  });
+});
